@@ -13,7 +13,7 @@ DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 MAKE_ARGS=(PREFIX="$PREFIX" AUTOSTARTDIR="$CONFIG_HOME/autostart"
            EXTENSIONDIR="$DATA_HOME/gnome-shell/extensions")
 UUID=claude-lens@arocca.local
-APP_PATTERN='python3 -m claude_lens'
+APP_PATTERN='^python3 -m claude_lens'  # anclado: que no coincida con otros comandos
 
 bold=$'\e[1m'; green=$'\e[32m'; yellow=$'\e[33m'; red=$'\e[31m'; reset=$'\e[0m'
 info() { printf '%s==>%s %s\n' "$bold" "$reset" "$*"; }
@@ -29,7 +29,7 @@ refresh_caches() {
 stop_app() {
   # La versión 0.2 era un solo archivo: claude_lens.py.
   pkill -f "$APP_PATTERN" 2>/dev/null || true
-  pkill -f "$DATA_HOME/claude-lens/claude_lens.py" 2>/dev/null || true
+  pkill -f "^python3 $DATA_HOME/claude-lens/claude_lens.py" 2>/dev/null || true
 }
 
 remove_old_layout() {
