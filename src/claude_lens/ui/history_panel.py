@@ -1,0 +1,107 @@
+"""Panel lateral del historial: buscar, abrir y borrar conversaciones."""
+
+from gi.repository import Adw, GObject, Gtk, Pango
+
+from ..history import when
+
+
+class HistoryRow(Gtk.ListBoxRow):
+    def __init__(self, conversation, on_delete):
+        super().__init__()
+        self.conversation = conversation
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        self._title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        self._when = Gtk.Label(xalign=0, css_classes=['dim-label', 'caption'])
+        texts.append(self._title)
+        texts.append(self._when)
+        delete = Gtk.Button(icon_name='user-trash-symbolic', tooltip_text='Borrar',
+                            valign=Gtk.Align.CENTER, css_classes=['flat', 'circular'])
+        delete.connect('clicked', lambda b: on_delete(self.conversation))
+        box = Gtk.Box(spacing=6, margin_top=4, margin_bottom=4, margin_start=4)
+        box.append(texts)
+        box.append(delete)
+        self.set_child(box)
+        self.refresh()
+
+    def refresh(self):
+        self._title.set_label(self.conversation.title or 'Conversación')
+        self._title.set_tooltip_text(self.conversation.title)
+        self._when.set_label(when(self.conversation.updated))
+
+
+class HistoryPanel(Adw.Bin):
+    """Señales: open(conversación); delete(conversación), ya confirmado por el usuario."""
+
+    __gsignals__ = {
+        'open': (GObject.SignalFlags.RUN_FIRST, None, (object,)),
+        'delete': (GObject.SignalFlags.RUN_FIRST, None, (object,)),
+    }
+
+    def __init__(self):
+        super().__init__()
+        self._rows = {}  # id de conversación -> HistoryRow
+        self._query = ''
+        self._list = Gtk.ListBox(css_classes=['navigation-sidebar'])
+        self._list.set_filter_func(lambda row: row.conversation.matches(self._query))
+        self._list.connect('row-activated', lambda box, row: self.emit('open', row.conversation))
+        self._list.set_placeholder(Gtk.Label(label='Todavía no hay conversaciones.', wrap=True,
+                                             margin_top=24, css_classes=['dim-label']))
+        search = Gtk.SearchEntry(placeholder_text='Buscar', margin_start=8, margin_end=8,
+                                 margin_bottom=6)
+        search.connect('search-changed', self._on_search)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        content.append(search)
+        content.append(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True,
+                                          child=self._list))
+        view = Adw.ToolbarView(content=content)  # ToolbarView es final: va adentro
+        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title='Historial')))
+        self.set_child(view)
+
+    def __len__(self):
+        return len(self._rows)
+
+    def set_conversations(self, conversations):
+        self._list.remove_all()
+        self._rows.clear()
+        for conversation in conversations:
+            row = self._rows[conversation.id] = HistoryRow(conversation, self._confirm_delete)
+            self._list.append(row)
+
+    def touch(self, conversation):
+        """Agregarla o subirla al principio, actualizada y seleccionada."""
+        row = self._rows.get(conversation.id)
+        if row is None:
+            row = self._rows[conversation.id] = HistoryRow(conversation, self._confirm_delete)
+        else:
+            self._list.remove(row)
+        self._list.prepend(row)
+        row.refresh()
+        self._list.select_row(row)
+
+    def select(self, conversation):
+        row = self._rows.get(conversation.id)
+        if row:
+            self._list.select_row(row)
+
+    def unselect(self):
+        self._list.unselect_all()
+
+    def remove(self, conversation):
+        row = self._rows.pop(conversation.id, None)
+        if row:
+            self._list.remove(row)
+
+    def _on_search(self, entry):
+        self._query = entry.get_text().strip().lower()
+        self._list.invalidate_filter()
+
+    def _confirm_delete(self, conversation):
+        dialog = Adw.AlertDialog(heading='¿Borrar la conversación?',
+                                 body=f'«{conversation.title}» y sus capturas se borran para siempre.')
+        dialog.add_response('cancel', 'Cancelar')
+        dialog.add_response('delete', 'Borrar')
+        dialog.set_response_appearance('delete', Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.connect('response', lambda d, response: response == 'delete'
+                       and self.emit('delete', conversation))
+        dialog.present(self)

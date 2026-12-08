@@ -1,0 +1,7 @@
+# Solo configuración de herramientas: la app se instala con `make install`.
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]

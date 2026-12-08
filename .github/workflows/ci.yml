@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Arch: las mismas versiones de GTK, libadwaita y PyGObject que en CachyOS.
+    container: archlinux:latest
+    steps:
+      - name: Dependencias
+        run: |
+          pacman -Syu --noconfirm --needed git make python-gobject gtk4 libadwaita \
+            glib2 nodejs ruff shellcheck desktop-file-utils
+
+      - uses: actions/checkout@v4
+
+      - name: Lint (Python, ruff, shellcheck, JS, schema, .desktop)
+        run: make lint
+
+      - name: Tests unitarios
+        run: make unit
+
+      - name: make install (staged)
+        run: |
+          make install PREFIX=/usr DESTDIR="$PWD/stage"
+          find stage -type f | sort

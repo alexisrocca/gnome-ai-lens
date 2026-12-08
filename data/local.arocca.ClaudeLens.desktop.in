@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Claude Lens
+Comment=Marcá algo en pantalla y preguntale a Claude
+Exec=@BINDIR@/claude-lens --show
+Icon=local.arocca.ClaudeLens
+Terminal=false
+Categories=Utility;
+Keywords=claude;ia;ai;captura;asistente;
+StartupNotify=true
+X-GNOME-UsesNotifications=true

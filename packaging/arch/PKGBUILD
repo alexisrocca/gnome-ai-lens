@@ -1,0 +1,27 @@
+# Maintainer: Alexis Rocca <https://github.com/alexisrocca>
+pkgname=claude-lens
+pkgver=0.3.0
+pkgrel=1
+pkgdesc="Marcá algo en pantalla y preguntale a Claude, desde GNOME (usa Claude Code)"
+arch=('any')
+url="https://github.com/alexisrocca/claude-lens"
+license=('MIT')
+depends=('python' 'python-gobject' 'gtk4' 'libadwaita' 'gnome-shell')
+optdepends=('claude-code: el CLI de Claude Code, si no lo instalaste con el instalador oficial')
+makedepends=('git')
+checkdepends=('python-gobject')
+install=claude-lens.install
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+check() {
+  cd "$pkgname"
+  make unit
+}
+
+package() {
+  cd "$pkgname"
+  make install PREFIX=/usr DESTDIR="$pkgdir"
+  python -m compileall -q -d /usr/lib/claude-lens "$pkgdir/usr/lib/claude-lens"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,143 @@
+"""La aplicación: una sola instancia en segundo plano que recibe capturas por línea de comandos.
+
+    claude-lens [--image PNG [--source "App — Ventana"]] [--show|--toggle|--new|--background]
+
+La primera ejecución queda corriendo (arranca con la sesión, con --background).
+Las siguientes, como las que lanza la extensión, le pasan sus argumentos y terminan.
+"""
+
+import logging
+import os
+import sys
+
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+
+from . import __version__
+from .capture import portal_capture, shell_capture
+from .config import APP_ID, CONFIG_PATH, HISTORY_DIR, load_config
+from .history import History
+from .ui.preferences import PreferencesDialog
+from .ui.window import LensWindow
+
+log = logging.getLogger(__name__)
+
+OPTIONS = [
+    ('image', GLib.OptionArg.STRING, 'Adjuntar una captura (PNG)', 'ARCHIVO'),
+    ('source', GLib.OptionArg.STRING, 'De qué app o ventana es la captura', 'TEXTO'),
+    ('show', GLib.OptionArg.NONE, 'Mostrar el chat', None),
+    ('toggle', GLib.OptionArg.NONE, 'Mostrar u ocultar el chat', None),
+    ('new', GLib.OptionArg.NONE, 'Empezar una conversación nueva', None),
+    ('background', GLib.OptionArg.NONE, 'Iniciar sin mostrar la ventana', None),
+    ('version', GLib.OptionArg.NONE, 'Mostrar la versión', None),
+]
+
+
+class LensApp(Adw.Application):
+    def __init__(self, config_path=CONFIG_PATH, history_dir=HISTORY_DIR, prestart=True):
+        super().__init__(application_id=APP_ID,
+                         flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.config_path = config_path
+        self.history_dir = history_dir
+        self.prestart = prestart
+        self.window = None
+        for name, arg, description, arg_description in OPTIONS:
+            self.add_main_option(name, 0, GLib.OptionFlags.NONE, arg, description, arg_description)
+
+    def do_handle_local_options(self, options):
+        if options.contains('version'):
+            print(f'claude-lens {__version__}')
+            return 0
+        return -1  # seguir: pasarle la línea de comandos a la instancia principal
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        self.hold()  # sigue viva con la ventana cerrada
+        css = Gtk.CssProvider()
+        css.load_from_path(os.path.join(os.path.dirname(__file__), 'ui', 'style.css'))
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        for name, callback, accels in [
+            ('show', lambda *a: self.present(), []),
+            ('new', lambda *a: self.window.new_conversation(), ['<Control>n']),
+            ('history', lambda *a: self.window.toggle_history(), ['F9', '<Control>h']),
+            ('capture', lambda *a: self.capture(), ['<Control><Shift>a']),
+            ('preferences', lambda *a: self.show_preferences(), ['<Control>comma']),
+            ('quit', lambda *a: self.quit_all(), ['<Control>q']),
+        ]:
+            action = Gio.SimpleAction.new(name, None)
+            action.connect('activate', callback)
+            self.add_action(action)
+            self.set_accels_for_action(f'app.{name}', accels)
+
+        self.window = LensWindow(self, load_config(self.config_path), self.config_path,
+                                 History(self.history_dir))
+        if self.prestart:
+            # Arrancar Claude Code de antemano para que la primera respuesta no espere.
+            GLib.timeout_add_seconds(2, self._prestart)
+
+    def _prestart(self):
+        try:
+            self.window.session.ensure_started()
+        except OSError as error:
+            log.warning('no se pudo iniciar Claude Code: %s', error)
+        return GLib.SOURCE_REMOVE
+
+    def do_command_line(self, command_line):
+        opts = command_line.get_options_dict().end().unpack()
+        window = self.window
+        if opts.get('new'):
+            window.new_conversation()
+        if opts.get('image'):
+            path = opts['image']
+            if not os.path.isabs(path):
+                path = os.path.join(command_line.get_cwd() or '.', path)
+            window.add_attachment(path, opts.get('source', ''))
+        if opts.get('toggle') and window.is_visible() and window.is_active():
+            window.set_visible(False)
+        elif not opts.get('background') or opts.get('image') or opts.get('show'):
+            self.present()
+        return 0
+
+    def present(self):
+        self.window.present()
+        self.window.focus_input()
+
+    def show_preferences(self):
+        self.present()
+        PreferencesDialog(self.window).present(self.window)
+
+    def notify_if_hidden(self, title, body):
+        if self.window.is_visible() and self.window.is_active():
+            return
+        notification = Gio.Notification.new(title)
+        notification.set_body(body)
+        notification.set_default_action('app.show')
+        self.send_notification('claude-lens', notification)
+
+    def capture(self):
+        """Ocultar el chat y pedir una captura (a la extensión o, si no está, al portal)."""
+        self.window.set_visible(False)
+        bus = self.get_dbus_connection()
+
+        def from_portal(path):
+            if path:
+                self.window.add_attachment(path)
+            self.present()
+
+        def request():
+            shell_capture(bus, lambda: portal_capture(bus, from_portal))
+            return GLib.SOURCE_REMOVE
+
+        GLib.timeout_add(200, request)  # que la ventana termine de irse antes de capturar
+
+    def quit_all(self):
+        self.window.session.stop()
+        self.quit()
+
+
+def main(argv=None):
+    # CLAUDE_LENS_DEBUG=1 muestra el detalle (procesos de Claude Code, líneas raras).
+    logging.basicConfig(format='claude-lens: %(levelname)s %(name)s: %(message)s',
+                        level=logging.DEBUG if os.environ.get('CLAUDE_LENS_DEBUG') else logging.INFO)
+    return LensApp().run(argv if argv is not None else sys.argv)

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.claude-lens"
+          path="/org/gnome/shell/extensions/claude-lens/">
+    <key name="capture-shortcut" type="as">
+      <default><![CDATA[['<Super><Shift>a']]]></default>
+      <summary>Marcar una zona de la pantalla y mandarla a Claude</summary>
+    </key>
+    <key name="chat-shortcut" type="as">
+      <default><![CDATA[['<Super><Shift>c']]]></default>
+      <summary>Mostrar u ocultar el chat</summary>
+    </key>
+  </schema>
+</schemalist>

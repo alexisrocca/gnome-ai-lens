@@ -1,0 +1,9 @@
+{
+  "uuid": "claude-lens@arocca.local",
+  "name": "Claude Lens",
+  "description": "Marcá una zona de la pantalla y preguntale a Claude. El chat es la app claude-lens.",
+  "shell-version": ["49", "50", "51"],
+  "url": "https://github.com/alexisrocca/claude-lens",
+  "settings-schema": "org.gnome.shell.extensions.claude-lens",
+  "version": 2
+}

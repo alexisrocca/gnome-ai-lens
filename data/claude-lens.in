@@ -1,0 +1,5 @@
+#!/bin/sh
+# Lanzador de Claude Lens (lo genera `make install`).
+PYTHONPATH="@PKGLIBDIR@${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH
+exec python3 -m claude_lens "$@"
