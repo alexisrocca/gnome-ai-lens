@@ -15,6 +15,8 @@ HISTORY_DIR = Path(GLib.get_user_data_dir()) / 'gnome-ai-lens' / 'history'
 DEFAULT_CONFIG = {
     # Claude Code model ("opus", "sonnet", "haiku" or an id); None = the user's default.
     'model': None,
+    # Effort level ("low", "medium", "high", "xhigh", "max"); None = the model's default.
+    'effort': None,
     # Tools that run without asking; everything else asks for permission in the window.
     'auto_allow': ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'],
     # Directory where Claude works.

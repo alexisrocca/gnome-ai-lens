@@ -9,6 +9,9 @@ network and no cost:
 - If the text contains PERMISSION, it asks permission for a Bash command and
   replies according to the decision.
 - With --resume <MISSING_SESSION> it fails like the real one: "No conversation found".
+- Answers get_context_usage (more tokens with each message), get_settings and
+  apply_flag_settings (effortLevel; the default is "high", or --effort), and sends
+  a rate_limit_event before each reply.
 - FAKE_CLAUDE_LOG=<file> records the arguments of each run (one JSON line) and
   stores each session's messages in <file>.sessions.json, so --resume remembers
   earlier messages like the real one: HISTORY replies with the session's previous messages.
@@ -26,6 +29,10 @@ if os.environ.get('FAKE_CLAUDE_LOG'):
         log.write(json.dumps(args) + '\n')
 resume = args[args.index('--resume') + 1] if '--resume' in args else None
 session = resume or str(uuid.uuid4())
+launch_effort = args[args.index('--effort') + 1] if '--effort' in args else None
+effort = launch_effort or 'high'
+CONTEXT_LIMIT = 200_000
+RESETS_AT = 2_000_000_000  # 2033: never passes during the tests
 
 
 STATE = os.environ.get('FAKE_CLAUDE_LOG', '') and os.environ['FAKE_CLAUDE_LOG'] + '.sessions.json'
@@ -91,15 +98,39 @@ def ask_permission():
     return False
 
 
+def control_answer(request):
+    global effort
+    subtype = request.get('subtype')
+    if subtype == 'get_context_usage':
+        return {'totalTokens': 20_000 + 1_000 * len(history()), 'maxTokens': CONTEXT_LIMIT}
+    if subtype == 'get_settings':
+        return {'applied': {'effort': effort}}
+    if subtype == 'apply_flag_settings' and 'effortLevel' in request.get('settings', {}):
+        effort = request['settings']['effortLevel'] or launch_effort or 'high'
+    return {}
+
+
+def rate_limit_event():
+    used = len(history())
+    out({'type': 'rate_limit_event', 'session_id': session, 'rate_limit_info': {
+        'status': 'allowed', 'resetsAt': RESETS_AT, 'rateLimitType': 'five_hour',
+        'unifiedWindows': {
+            'seven_day': {'utilization': 0.2, 'resetsAt': RESETS_AT, 'status': 'allowed'},
+            'five_hour': {'utilization': round(0.5 + 0.01 * used, 2), 'resetsAt': RESETS_AT,
+                          'status': 'allowed'}}}})
+
+
 for line in sys.stdin:
     message = json.loads(line)
     if message.get('type') == 'control_request':
         out({'type': 'control_response',
-             'response': {'subtype': 'success', 'request_id': message['request_id'], 'response': {}}})
+             'response': {'subtype': 'success', 'request_id': message['request_id'],
+                          'response': control_answer(message['request'])}})
         continue
     if message.get('type') != 'user':
         continue
     out({'type': 'system', 'subtype': 'init', 'session_id': session})
+    rate_limit_event()
     content = message['message']['content']
     blocks = content if isinstance(content, list) else [{'type': 'text', 'text': content}]
     text = ' '.join(b.get('text', '') for b in blocks if b.get('type') == 'text')

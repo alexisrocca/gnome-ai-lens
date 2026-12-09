@@ -24,15 +24,19 @@ from .command import build_argv
 log = logging.getLogger(__name__)
 
 EventHandler = Callable[[dict], None]
-EXIT_EVENT = '_exit'  # own event: the process ended by itself
+ResponseHandler = Callable[[dict | None], None]
+START_EVENT = '_started'  # own event: a new process started (sent before any message)
+EXIT_EVENT = '_exit'      # own event: the process ended by itself
 _STDERR_LINES = 20
 
 
 class ClaudeSession:
     """Conversation with Claude Code. Events reach on_event on the GTK thread.
 
-    Besides Claude Code's own events, on_event receives {'type': '_exit', 'code',
-    'stderr'} when the process ends by itself (not when we stop it).
+    Besides Claude Code's own events, on_event receives {'type': '_started'} right
+    after a new process starts, and {'type': '_exit', 'code', 'stderr'} when the
+    process ends by itself (not when we stop it). Answers to our own control requests
+    go to the callback given to request(), not to on_event.
 
     After config['idle_minutes'] without use (0 or None: never) the process is closed
     to free memory; the next message reopens it with --resume, keeping the context.
@@ -49,6 +53,7 @@ class ClaudeSession:
         self.in_turn = False                     # a message was sent and its result has not arrived
         self._generation = 0                     # discards events from previous processes
         self._idle_timer = 0
+        self._pending: dict[str, ResponseHandler] = {}  # request_id -> callback
 
     # --- lifecycle
 
@@ -80,6 +85,7 @@ class ClaudeSession:
                          daemon=True).start()
         self._write(protocol.control_request({'subtype': 'initialize', 'hooks': None}))
         self._arm_idle()
+        self.on_event({'type': START_EVENT})
 
     def reset(self, session_id: str | None = None, workdir: str | None = None) -> None:
         """Stop the process; the next message resumes session_id (or starts a new session)."""
@@ -98,6 +104,7 @@ class ClaudeSession:
         self.in_turn = False
         self._generation += 1
         self.session_id = None
+        self._pending.clear()
         if self.running():
             with contextlib.suppress(OSError):
                 os.killpg(self.proc.pid, signal.SIGTERM)
@@ -120,6 +127,17 @@ class ClaudeSession:
 
     def reject_control(self, request_id: str, message: str) -> None:
         self._write(protocol.error_response(request_id, message))
+
+    def request(self, request: dict, on_response: ResponseHandler) -> bool:
+        """Send a control request to the running process. on_response gets the answer
+        (None if it failed); it is never called if the process stops first.
+        Returns False, without sending anything, if no process is running."""
+        if not self.running():
+            return False
+        message = protocol.control_request(request)
+        self._pending[message['request_id']] = on_response
+        self._write(message)
+        return True
 
     def interrupt(self) -> None:
         if self.running():
@@ -192,6 +210,18 @@ class ClaudeSession:
         elif kind == EXIT_EVENT:
             self.in_turn = False
             self._disarm_idle()
-        if kind != 'control_response':
+        if kind == 'control_response':
+            self._on_response(event.get('response') or {})
+        else:
             self.on_event(event)
         return GLib.SOURCE_REMOVE
+
+    def _on_response(self, response: dict) -> None:
+        on_response = self._pending.pop(response.get('request_id'), None)
+        if on_response is None:
+            return  # initialize, interrupt or permission answers: nothing to do
+        if response.get('subtype') == 'success':
+            on_response(response.get('response') or {})
+        else:
+            log.debug('control request failed: %s', response.get('error'))
+            on_response(None)

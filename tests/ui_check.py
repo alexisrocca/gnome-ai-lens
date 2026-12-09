@@ -5,7 +5,7 @@ touch the user's configuration or history. With SCREENSHOTS=<dir> it saves scree
 
 Covers: attached capture → stored reply → permission → new conversation →
 reopen (--resume) → lost session (transcript) → reload from disk →
-preferences → capture request over D-Bus to a mock extension → formulas →
+preferences → context, usage limits and effort → capture request over D-Bus to a mock extension → formulas →
 idle timeout and --resume.
 """
 
@@ -191,9 +191,36 @@ def step_preferences_applied(app, win):
     argv = last_argv()
     check(argv[argv.index('--model') + 1] == 'haiku', 'the session restarted with the new model')
     check(argv[argv.index('--resume') + 1] == win.conversation.session_id, 'in the same conversation')
+
+
+def step_status(app, win):
+    bar = win.status_bar
+    if '%' not in bar._context_label.get_label():
+        return False  # the context answer has not arrived yet
+    print('Context, usage limits and effort')
+    check(bar._context_label.get_label().startswith('Contexto '), 'the context usage is shown')
+    check(bar._limit_label.get_visible() and '5 h' in bar._limit_label.get_label(),
+          'the session usage limit is shown')
+    check('Alto' in bar._effort_button.get_child().get_label(), 'the effort in effect is shown')
+    bar._usage_button.popup()
+    bar.activate_action('status.effort', GLib.Variant('s', 'xhigh'))
+    return True
+
+
+def step_effort(app, win):
+    import json
+    bar = win.status_bar
+    if 'Muy alto' not in bar._effort_label.get_label():
+        return False  # not applied yet
+    render(bar._usage_button.get_popover(), 'uso.png')
+    render(win, 'barra-de-estado.png')
+    bar._usage_button.popdown()
+    check(json.loads(Path(app.config_path).read_text())['effort'] == 'xhigh',
+          'the new effort was applied and saved')
     print('Capture requested from the app')
     app.shell = FakeShell(app.get_dbus_connection())
     app.capture()
+    return True
 
 
 def step_capture_request(app, win):
@@ -262,7 +289,8 @@ def step_idle_resumed(app, win):
 
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
          step_reopen_done, step_lost_done, step_wide, step_preferences, step_preferences_done,
-         step_preferences_applied, step_capture_request, step_math, step_math_shot, step_math_theme,
+         step_preferences_applied, step_status, step_effort, step_capture_request, step_math,
+         step_math_shot, step_math_theme,
          step_idle, step_idle_resumed]
 
 

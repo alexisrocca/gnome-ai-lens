@@ -32,6 +32,12 @@ El ícono del panel ofrece las mismas acciones y la opción de iniciar una conve
   captura con la consulta correspondiente.
 - Cerrar la ventana solo la oculta: la aplicación permanece en segundo plano y se inicia
   junto con la sesión.
+- Debajo del campo de texto se encuentran el selector de **esfuerzo** (cuánto razona
+  Claude antes de responder: bajo, medio, alto, muy alto o máximo; el cambio se aplica
+  de inmediato y se conserva) y el uso de la **ventana de contexto**. Al pulsar sobre
+  este último se muestra el detalle: tokens ocupados y **límites de uso del plan**
+  (sesión de 5 horas y semana), con el horario en que se renuevan. Los límites se
+  actualizan con cada mensaje enviado.
 - Claude Code se inicia por anticipado para que la primera respuesta no demore. Tras 10
   minutos sin uso (valor configurable en Preferencias) se cierra para liberar memoria; el
   mensaje siguiente lo vuelve a abrir con `--resume` y conserva el contexto.

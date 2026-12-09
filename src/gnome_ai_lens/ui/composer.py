@@ -19,7 +19,7 @@ class Composer(Gtk.Box):
 
     def __init__(self):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=12,
-                         margin_end=12, margin_bottom=12, margin_top=6)
+                         margin_end=12, margin_bottom=4, margin_top=6)
         self.busy = False
 
         self._attachments = Gtk.Box(spacing=8)

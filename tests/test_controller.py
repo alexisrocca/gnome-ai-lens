@@ -11,6 +11,7 @@ from pathlib import Path
 
 from support import MISSING_SESSION, FakeClaude, run_until
 
+from gnome_ai_lens.claude.usage import ContextUsage
 from gnome_ai_lens.config import DEFAULT_CONFIG
 from gnome_ai_lens.conversation import ConversationController, History
 
@@ -158,6 +159,62 @@ class ControllerTest(unittest.TestCase):
         self.assertTrue(self.controller.send('hello'))
         self.assertFalse(self.controller.busy)
         self.assertIn('No se pudo iniciar Claude Code', self.controller.conversation.items[-1]['text'])
+
+
+    # --- context, usage limits and effort
+
+    def last(self, name):
+        calls = self.view.named(name)
+        return calls[-1][0] if calls else 'never called'
+
+    def test_context_is_shown_on_start_and_after_each_reply(self):
+        self.turn('hello')
+        self.assertTrue(run_until(lambda: self.last('show_context') == ContextUsage(21_000, 200_000)),
+                        f"context after the reply: {self.view.named('show_context')}")
+        self.assertIn((ContextUsage(20_000, 200_000),), self.view.named('show_context'),
+                      'not queried when Claude Code started')
+        self.turn('again')
+        self.assertTrue(run_until(lambda: self.last('show_context') == ContextUsage(22_000, 200_000)))
+
+    def test_context_is_unknown_in_a_new_conversation(self):
+        self.turn('hello')
+        self.controller.new_conversation()
+        self.assertIsNone(self.last('show_context'))
+
+    def test_usage_limits_survive_conversation_changes(self):
+        self.turn('hello')
+        five_hour, seven_day = self.last('show_limits')
+        self.assertEqual((five_hour.window, five_hour.utilization), ('five_hour', 0.5))
+        self.assertEqual((seven_day.window, seven_day.utilization), ('seven_day', 0.2))
+        self.controller.new_conversation()
+        self.assertEqual(self.controller.limits, [five_hour, seven_day])
+
+    def test_effort_in_effect_is_shown_on_start(self):
+        self.turn('hello')
+        self.assertTrue(run_until(lambda: self.last('show_effort') == 'high'))
+
+    def test_effort_changes_live_and_applies_to_new_processes(self):
+        self.turn('hello')
+        self.controller.set_effort('low')
+        self.assertTrue(run_until(lambda: self.last('show_effort') == 'low'),
+                        f"effort shown: {self.view.named('show_effort')}")
+        self.assertEqual(self.controller.config['effort'], 'low')
+        self.controller.new_conversation()
+        self.turn('hello')
+        argv = self.fake.last_argv()
+        self.assertEqual(argv[argv.index('--effort') + 1], 'low')
+
+    def test_effort_back_to_default(self):
+        self.turn('hello')
+        self.controller.set_effort('max')
+        self.assertTrue(run_until(lambda: self.last('show_effort') == 'max'))
+        self.controller.set_effort(None)
+        self.assertTrue(run_until(lambda: self.last('show_effort') == 'high'))
+
+    def test_effort_without_a_process_is_shown_as_chosen(self):
+        self.controller.set_effort('medium')
+        self.assertEqual(self.last('show_effort'), 'medium')
+        self.assertEqual(self.controller.config['effort'], 'medium')
 
 
 if __name__ == '__main__':

@@ -41,6 +41,7 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `claude/session.py` | Ciclo de vida del proceso: inicio, lectura en hilos dedicados, entrega de eventos en el hilo de GTK, `--resume` y cierre por inactividad. |
 | `claude/prompts.py` | Prompt de sistema, acciones rápidas, etiquetas de captura y transcripción. |
 | `claude/tools.py` | Descripción y recorte del uso de herramientas. |
+| `claude/usage.py` | Interpretación del uso de contexto (`get_context_usage`), los límites del plan (`rate_limit_event`) y el esfuerzo vigente (`get_settings`). |
 | `conversation/history.py` | `Conversation` y `History`: un JSON y una carpeta de capturas por conversación, títulos y transcripción. |
 | `conversation/controller.py` | `ConversationController`: construye los mensajes, interpreta cada evento, guarda el historial e indica a la vista qué mostrar mediante `ConversationView`. |
 | `rendering/markdown.py` | Conversión de Markdown en bloques (texto, código, fórmula) y markup de Pango. |
@@ -51,6 +52,8 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `desktop/images.py` | Lectura y reducción de capturas. |
 | `ui/window.py` | Construcción de la ventana e implementación de `ConversationView`. |
 | `ui/chat_view.py` · `composer.py` · `history_panel.py` · `preferences.py` | Componentes de la ventana. |
+| `ui/status_bar.py` | Barra inferior: selector de esfuerzo, anillo de contexto y detalle de los límites de uso. |
+| `ui/formatting.py` | Textos de presentación sin GTK (fechas, tokens, porcentajes, niveles de esfuerzo). |
 | `ui/widgets/` | Un widget por archivo: mensajes, fórmulas, herramientas, permisos y adjuntos. |
 
 La extensión sigue el mismo criterio: `capture.js` (selección y captura de la zona),
@@ -69,6 +72,11 @@ La extensión sigue el mismo criterio: `capture.js` (selección y captura de la 
    `result`, entre otros), guarda lo que corresponde en `Conversation` y notifica a la
    vista: `begin_reply`/`append_reply`, `add_tool`, `ask_permission`, `show_status`, etc.
 5. La respuesta a un pedido de permiso regresa por `ConversationController.answer_permission()`.
+6. Al iniciarse cada proceso (evento propio `_started`) y tras cada `result`, el
+   controlador envía pedidos de control (`get_context_usage`, `get_settings`) mediante
+   `ClaudeSession.request()`, que entrega cada respuesta a su callback; los
+   `rate_limit_event` llegan como eventos. La vista los recibe en `show_context`,
+   `show_effort` y `show_limits`. El esfuerzo se cambia en vivo con `apply_flag_settings`.
 
 ## Decisiones de diseño
 

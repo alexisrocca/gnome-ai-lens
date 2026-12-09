@@ -1,0 +1,233 @@
+"""Bar under the composer: effort selector, context window and plan usage limits."""
+
+import math
+import time
+
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
+
+from ..claude.usage import EFFORT_LEVELS
+from .formatting import effort_label, percent, resets, tokens, window_title
+
+WARNING = 0.8    # from here on, usage is shown in orange
+CRITICAL = 0.95  # and from here on, in red
+_WARNING_RGBA = '#e66100'
+_CRITICAL_RGBA = '#e01b24'
+
+
+def level(fraction):
+    """'normal', 'warning' or 'critical'."""
+    if fraction >= CRITICAL:
+        return 'critical'
+    return 'warning' if fraction >= WARNING else 'normal'
+
+
+def _rgba(spec):
+    color = Gdk.RGBA()
+    color.parse(spec)
+    return color
+
+
+class UsageRing(Gtk.DrawingArea):
+    """Small pie-like ring that fills with a fraction (None: empty and dimmed)."""
+
+    def __init__(self, size=16):
+        super().__init__(content_width=size, content_height=size, valign=Gtk.Align.CENTER)
+        self._fraction = None
+        self.set_draw_func(self._draw)
+        Adw.StyleManager.get_default().connect('notify', lambda *_a: self.queue_draw())
+
+    def set_fraction(self, fraction):
+        self._fraction = fraction
+        self.queue_draw()
+
+    def _draw(self, _area, cr, width, height):
+        line = 2.5
+        radius = min(width, height) / 2 - line / 2
+        cx, cy = width / 2, height / 2
+        fg = self.get_color()
+        cr.set_line_width(line)
+        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.2)
+        cr.arc(cx, cy, radius, 0, 2 * math.pi)
+        cr.stroke()
+        if not self._fraction:
+            return
+        cr.set_line_cap(1)  # round
+        color = {'warning': _rgba(_WARNING_RGBA), 'critical': _rgba(_CRITICAL_RGBA)}.get(
+            level(self._fraction)) or self._accent(fg)
+        cr.set_source_rgba(color.red, color.green, color.blue, 1)
+        start = -math.pi / 2
+        cr.arc(cx, cy, radius, start, start + 2 * math.pi * max(self._fraction, 0.02))
+        cr.stroke()
+
+    @staticmethod
+    def _accent(fallback):
+        manager = Adw.StyleManager.get_default()
+        getter = getattr(manager, 'get_accent_color_rgba', None)  # libadwaita 1.6+
+        return getter() if getter else fallback
+
+
+def usage_bar():
+    bar = Gtk.LevelBar(min_value=0, max_value=1, hexpand=True)
+    for name in (Gtk.LEVEL_BAR_OFFSET_LOW, Gtk.LEVEL_BAR_OFFSET_HIGH, Gtk.LEVEL_BAR_OFFSET_FULL):
+        bar.remove_offset_value(name)
+    # A block takes the class of the first offset at or above its value.
+    bar.add_offset_value('usage-normal', WARNING)
+    bar.add_offset_value('usage-warning', CRITICAL)
+    bar.add_offset_value('usage-critical', 1.0)
+    return bar
+
+
+class Meter(Gtk.Box):
+    """Title and value on one line, a bar, and a caption below."""
+
+    def __init__(self, title):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self._title = Gtk.Label(label=title, xalign=0, hexpand=True, css_classes=['heading'])
+        self._value = Gtk.Label(xalign=1, css_classes=['numeric', 'dim-label'])
+        top = Gtk.Box(spacing=12)
+        top.append(self._title)
+        top.append(self._value)
+        self._bar = usage_bar()
+        self._caption = Gtk.Label(xalign=0, wrap=True, max_width_chars=40,
+                                  css_classes=['caption', 'dim-label'])
+        for child in (top, self._bar, self._caption):
+            self.append(child)
+
+    def update(self, title, value, fraction, caption):
+        self._title.set_label(title)
+        self._value.set_label(value)
+        self._bar.set_value(fraction or 0)
+        self._bar.set_sensitive(fraction is not None)
+        self._caption.set_label(caption)
+        self._caption.set_visible(bool(caption))
+
+
+class StatusBar(Gtk.Box):
+    """Signals: effort-changed(level), with '' for the model's default."""
+
+    __gsignals__ = {
+        'effort-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+    }
+
+    def __init__(self):
+        super().__init__(spacing=6, margin_start=14, margin_end=14, margin_bottom=6,
+                         css_classes=['status-bar'])
+        self._context = None
+        self._limits = []
+        self._limits_time = None
+
+        self._effort_action = Gio.SimpleAction.new_stateful(
+            'effort', GLib.VariantType.new('s'), GLib.Variant('s', ''))
+        self._effort_action.connect('change-state', self._on_effort)
+        actions = Gio.SimpleActionGroup()
+        actions.add_action(self._effort_action)
+        self.insert_action_group('status', actions)
+
+        menu = Gio.Menu()
+        levels = Gio.Menu()
+        for effort in EFFORT_LEVELS:
+            levels.append(effort_label(effort), f"status.effort('{effort}')")
+        menu.append_section('Esfuerzo', levels)
+        default = Gio.Menu()
+        default.append('Predeterminado del modelo', "status.effort('')")
+        menu.append_section(None, default)
+        self._effort_label = Gtk.Label()
+        self._effort_button = Gtk.MenuButton(
+            menu_model=menu, child=self._effort_label, always_show_arrow=True,
+            tooltip_text='Cuánto razona Claude antes de responder',
+            css_classes=['flat', 'status-button'])
+
+        self._ring = UsageRing()
+        self._context_label = Gtk.Label(css_classes=['numeric'])
+        self._limit_label = Gtk.Label(css_classes=['numeric'], visible=False)
+        usage_box = Gtk.Box(spacing=6)
+        for child in (self._ring, self._context_label, self._limit_label):
+            usage_box.append(child)
+        self._context_meter = Meter('Contexto')
+        self._limit_meters = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self._limits_caption = Gtk.Label(xalign=0, wrap=True, max_width_chars=40,
+                                         css_classes=['caption', 'dim-label'])
+        details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, width_request=280,
+                          margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        details.append(self._context_meter)
+        details.append(Gtk.Separator())
+        details.append(Gtk.Label(label='Límites de uso del plan', xalign=0, css_classes=['heading']))
+        details.append(self._limit_meters)
+        details.append(self._limits_caption)
+        popover = Gtk.Popover(child=details)
+        popover.connect('show', lambda _p: self._refresh())
+        self._usage_button = Gtk.MenuButton(
+            child=usage_box, popover=popover, halign=Gtk.Align.END, hexpand=True,
+            tooltip_text='Contexto y límites de uso', css_classes=['flat', 'status-button'])
+
+        self.append(self._effort_button)
+        self.append(self._usage_button)
+        self.set_effort(None, None)
+        self._refresh()
+
+    # --- what the window tells it
+
+    def set_effort(self, configured, effective):
+        """configured: the user's choice (None: the model's default); effective: the
+        level in effect, if known."""
+        self._effort_action.set_state(GLib.Variant('s', configured or ''))
+        self._effort_label.set_label(f'Esfuerzo: {effort_label(effective or configured)}')
+
+    def set_context(self, usage):
+        self._context = usage
+        self._refresh()
+
+    def set_limits(self, limits):
+        self._limits = list(limits)
+        self._limits_time = time.time()
+        self._refresh()
+
+    # --- internals
+
+    def _on_effort(self, action, value):
+        if value.get_string() != action.get_state().get_string():
+            action.set_state(value)
+            self.emit('effort-changed', value.get_string())
+
+    def _refresh(self):
+        now = time.time()
+        usage = self._context
+        fraction = usage.fraction if usage else None
+        self._ring.set_fraction(fraction)
+        self._context_label.set_label(f'Contexto {percent(fraction)}' if usage else 'Contexto —')
+        if usage:
+            self._context_meter.update(
+                'Contexto', f'{tokens(usage.used)} / {tokens(usage.limit)}', fraction,
+                f'{percent(fraction)} de la ventana de contexto del modelo. '
+                'Al llenarse, Claude Code resume la conversación automáticamente.')
+        else:
+            self._context_meter.update('Contexto', '—', None,
+                                       'Se calcula cuando Claude Code se inicia en esta conversación.')
+
+        limits = [limit.current(now) for limit in self._limits]
+        while child := self._limit_meters.get_first_child():
+            self._limit_meters.remove(child)
+        for limit in limits:
+            meter = Meter(window_title(limit.window))
+            value = percent(limit.utilization) if limit.utilization is not None else '—'
+            caption = f'Se renueva {resets(limit.resets_at, now)}.' if limit.resets_at else ''
+            if limit.status == 'rejected':
+                caption = 'Límite alcanzado. ' + caption
+            meter.update(window_title(limit.window), value, limit.utilization, caption)
+            self._limit_meters.append(meter)
+        self._limit_meters.set_visible(bool(limits))
+        if limits:
+            updated = time.strftime('%H:%M', time.localtime(self._limits_time))
+            self._limits_caption.set_label(f'Actualizado a las {updated}, con el último mensaje.')
+        else:
+            self._limits_caption.set_label('Se muestran después del primer mensaje que se envíe.')
+
+        main = next((limit for limit in limits if limit.utilization is not None), None)
+        self._limit_label.set_visible(main is not None)
+        if main:
+            short = '5 h' if main.window == 'five_hour' else window_title(main.window)
+            self._limit_label.set_label(f'· {short}: {percent(main.utilization)}')
+            for name in ('warning', 'critical'):
+                self._limit_label.remove_css_class(f'usage-{name}')
+            if level(main.utilization) != 'normal':
+                self._limit_label.add_css_class(f'usage-{level(main.utilization)}')

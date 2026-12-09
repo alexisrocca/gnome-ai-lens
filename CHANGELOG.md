@@ -7,6 +7,9 @@
   la extensión (`gnome-ai-lens@arocca.local`). `install.sh` traslada la configuración, el
   historial y los atajos de la instalación anterior y la elimina.
 - Nuevo ícono de la aplicación.
+- Barra de estado bajo el campo de texto: selector de esfuerzo (se aplica sin reiniciar
+  Claude Code y se conserva en la configuración), uso de la ventana de contexto y límites
+  de uso del plan (sesión de 5 horas y semana) con su horario de renovación.
 - Reorganización del código por responsabilidad: paquetes `claude/` (comando, protocolo y
   proceso), `conversation/` (historial y controlador), `rendering/` y `desktop/`, y un
   widget por archivo en `ui/widgets/`. La extensión se divide en `capture.js`,

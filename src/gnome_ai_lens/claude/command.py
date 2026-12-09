@@ -40,6 +40,8 @@ def build_argv(config: dict, workdir: str, session_id: str | None = None) -> lis
         argv += ['--allowedTools', ','.join(config['auto_allow'])]
     if config.get('model'):
         argv += ['--model', config['model']]
+    if config.get('effort'):
+        argv += ['--effort', config['effort']]
     if not config.get('mcp'):
         argv += ['--strict-mcp-config']
     if session_id:

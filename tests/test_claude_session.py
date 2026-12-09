@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from support import run_until
+
 from gnome_ai_lens.claude import ClaudeSession, is_missing_session
 from gnome_ai_lens.config import DEFAULT_CONFIG
 
@@ -115,9 +117,36 @@ class SessionTest(SessionCase):
 
     def test_stop_discards_old_events(self):
         self.session.send([{'type': 'text', 'text': 'hello'}])
+        self.assertEqual(self.events, [{'type': '_started'}])
+        self.events.clear()
         self.session.stop()
         self.run_loop(500)
-        self.assertEqual(self.events, [])
+        self.assertEqual(self.events, [], 'events from a stopped process arrived')
+
+    def test_started_event_once_per_process(self):
+        self.run_turn([{'type': 'text', 'text': 'one'}])
+        self.assertEqual(self.events[0], {'type': '_started'})
+        self.run_turn([{'type': 'text', 'text': 'two'}])
+        self.assertNotIn({'type': '_started'}, self.events, 'same process, started again?')
+
+    def test_control_request_answers_reach_their_callback(self):
+        self.assertFalse(self.session.request({'subtype': 'get_settings'}, self.fail),
+                         'sent with no process running')
+        self.session.ensure_started()
+        answers = []
+        self.session.request({'subtype': 'get_context_usage'}, answers.append)
+        self.session.request({'subtype': 'get_settings'}, answers.append)
+        self.assertTrue(run_until(lambda: len(answers) == 2), 'no answers')
+        self.assertEqual(answers[0]['maxTokens'], 200_000)
+        self.assertEqual(answers[1], {'applied': {'effort': 'high'}})
+        self.assertFalse(any(e['type'] == 'control_response' for e in self.events),
+                         'answers to our requests must not reach on_event')
+
+    def test_pending_callbacks_are_dropped_on_stop(self):
+        self.session.ensure_started()
+        self.session.request({'subtype': 'get_settings'}, self.fail)
+        self.session.stop()
+        self.run_loop(500)
 
     def test_missing_binary_raises(self):
         os.environ['GNOME_AI_LENS_CLAUDE'] = '/does/not/exist/claude'

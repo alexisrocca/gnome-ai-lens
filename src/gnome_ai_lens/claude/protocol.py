@@ -6,6 +6,11 @@
     ← control_request can_use_tool           permission request
     → control_response allow | deny          user's answer
     → control_request initialize | interrupt
+    → control_request get_context_usage      context window usage
+    → control_request get_settings           effective settings (e.g. effort)
+    → control_request apply_flag_settings    change settings live (e.g. effort)
+    ← control_response                       answer to our control requests
+    ← rate_limit_event                       plan usage limits after each request
 
 Pure functions only: build outgoing messages and interpret incoming ones.
 """
@@ -38,6 +43,19 @@ def user_message(content: Content, session_id: str | None) -> dict:
 
 def control_request(request: dict) -> dict:
     return {'type': 'control_request', 'request_id': str(uuid.uuid4()), 'request': request}
+
+
+def context_usage_request() -> dict:
+    return {'subtype': 'get_context_usage', 'detail': 'summary'}
+
+
+def settings_request() -> dict:
+    return {'subtype': 'get_settings'}
+
+
+def effort_request(level: str | None) -> dict:
+    """Change the effort level of the running process; None returns to the model's default."""
+    return {'subtype': 'apply_flag_settings', 'settings': {'effortLevel': level}}
 
 
 def permission_response(request_id: str, allow: bool, tool_input: dict,

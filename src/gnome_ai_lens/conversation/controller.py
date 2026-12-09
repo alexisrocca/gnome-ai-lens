@@ -16,8 +16,9 @@ from gi.repository import GLib
 
 from ..claude import ClaudeSession, claude_bin, protocol
 from ..claude.prompts import DEFAULT_QUESTION, capture_label, transcript_block
-from ..claude.session import EXIT_EVENT
+from ..claude.session import EXIT_EVENT, START_EVENT
 from ..claude.tools import clip, tool_result_text
+from ..claude.usage import ContextUsage, UsageLimit, applied_effort, parse_context, parse_limits
 from ..desktop.images import image_png
 from .history import Conversation, History, conversation_title
 
@@ -58,6 +59,15 @@ class ConversationView(Protocol):
     def notify(self, title: str, body: str) -> None:
         """Notify about something important if the window is not visible."""
 
+    def show_context(self, usage: ContextUsage | None) -> None:
+        """How full the context window is; None while unknown (no process yet)."""
+
+    def show_limits(self, limits: list[UsageLimit]) -> None:
+        """The plan usage limits, as of the last request."""
+
+    def show_effort(self, effort: str | None) -> None:
+        """The effort level in effect; None while unknown (the model's default)."""
+
 
 class ConversationController:
     def __init__(self, config: dict, history: History, view: ConversationView,
@@ -75,6 +85,7 @@ class ConversationController:
         self._permissions: dict[str, tuple[dict, dict]] = {}  # request_id -> (item, request)
         self._last_content: protocol.Content | None = None   # for retries
         self._needs_transcript = False            # context goes as text (no session)
+        self.limits: list[UsageLimit] = []        # account-wide: kept across conversations
 
     # --- actions
 
@@ -121,6 +132,14 @@ class ConversationController:
         self.session.answer_permission(request_id, allow, request.get('input') or {}, rules)
         self._close_permission(request_id, item, 'Permitido' if allow else 'Denegado', notify_view=False)
         self._status('Pensando…' if allow else 'Continuando…')
+
+    def set_effort(self, effort: str | None) -> None:
+        """Change the effort level (None: the model's default). It applies right away
+        if Claude Code is running, and to every process started afterwards."""
+        self.config['effort'] = effort
+        if not self.session.request(protocol.effort_request(effort),
+                                    lambda _response: self._query_effort()):
+            self.view.show_effort(effort)
 
     def new_conversation(self) -> None:
         self._abandon()
@@ -172,6 +191,7 @@ class ConversationController:
         self._permissions.clear()
         self._last_content = None
         self._set_busy(False)
+        self.view.show_context(None)
 
     def _set_busy(self, busy: bool, status: str | None = None) -> None:
         self.busy = busy
@@ -224,10 +244,33 @@ class ConversationController:
             'control_request': self._on_control,
             'control_cancel_request': self._on_control_cancel,
             'result': self._on_result,
+            'rate_limit_event': self._on_rate_limit,
+            START_EVENT: self._on_started,
             EXIT_EVENT: self._on_exit,
         }.get(event.get('type'))
         if handler:
             handler(event)
+
+    def _on_started(self, _event: dict) -> None:
+        self._query_effort()
+        self._query_context()
+
+    def _query_effort(self) -> None:
+        self.session.request(protocol.settings_request(),
+                             lambda response: self.view.show_effort(applied_effort(response)))
+
+    def _query_context(self) -> None:
+        def answered(response):
+            usage = parse_context(response)
+            if usage:
+                self.view.show_context(usage)
+        self.session.request(protocol.context_usage_request(), answered)
+
+    def _on_rate_limit(self, event: dict) -> None:
+        limits = parse_limits(event)
+        if limits:
+            self.limits = limits
+            self.view.show_limits(limits)
 
     def _on_system(self, event: dict) -> None:
         conv = self.conversation
@@ -318,6 +361,7 @@ class ConversationController:
         detail = protocol.result_detail(event)
         if failed and self._resume_failed(detail):
             return
+        self._query_context()
         if self._interrupted:
             self._push({'kind': 'note', 'text': 'Detenido.'})
         elif failed:

@@ -22,6 +22,18 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(argv[argv.index('--allowedTools') + 1], 'Read,Bash')
         self.assertIn('/tmp', argv[argv.index('--append-system-prompt') + 1])
 
+    def test_argv_effort(self):
+        self.assertNotIn('--effort', build_argv(DEFAULT_CONFIG, '/tmp'))
+        argv = build_argv(dict(DEFAULT_CONFIG, effort='xhigh'), '/tmp')
+        self.assertEqual(argv[argv.index('--effort') + 1], 'xhigh')
+
+    def test_settings_requests(self):
+        self.assertEqual(protocol.effort_request('low'),
+                         {'subtype': 'apply_flag_settings', 'settings': {'effortLevel': 'low'}})
+        self.assertEqual(protocol.effort_request(None)['settings'], {'effortLevel': None})
+        self.assertEqual(protocol.context_usage_request()['subtype'], 'get_context_usage')
+        self.assertEqual(protocol.settings_request(), {'subtype': 'get_settings'})
+
     def test_argv_options(self):
         argv = build_argv(dict(DEFAULT_CONFIG, model='haiku', mcp=False), '/tmp', 'abc')
         self.assertEqual(argv[argv.index('--model') + 1], 'haiku')

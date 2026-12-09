@@ -103,3 +103,40 @@
 .composer textview text {
   background: transparent;
 }
+
+.status-bar {
+  font-size: 0.88em;
+}
+
+/* Gtk.MenuButton: the class is on the outer node, the look on its inner button. */
+.status-button > button {
+  padding: 2px 8px;
+  min-height: 0;
+  font-weight: normal;
+  color: color-mix(in srgb, currentColor 75%, transparent);
+}
+
+.status-button > button:hover,
+.status-button > button:checked {
+  color: currentColor;
+}
+
+levelbar block.usage-normal {
+  background-color: var(--accent-bg-color);
+}
+
+levelbar block.usage-warning {
+  background-color: var(--warning-bg-color);
+}
+
+levelbar block.usage-critical {
+  background-color: var(--error-bg-color);
+}
+
+.usage-warning {
+  color: var(--warning-color);
+}
+
+.usage-critical {
+  color: var(--error-color);
+}

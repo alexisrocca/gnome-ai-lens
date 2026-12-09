@@ -6,10 +6,12 @@ conversation.ConversationController; this class implements ConversationView.
 
 from gi.repository import Adw, Gdk, Gio, GObject, Gtk
 
+from ..config import save_config
 from ..conversation import Conversation, ConversationController, History
 from .chat_view import ChatView, widget_for_item
 from .composer import Composer
 from .history_panel import HistoryPanel
+from .status_bar import StatusBar
 from .widgets import AssistantMessage, PermissionCard, ToolRow
 
 APP_TITLE = 'GNOME AI Lens'
@@ -30,6 +32,9 @@ class LensWindow(Adw.ApplicationWindow):
         self.composer = Composer()
         self.composer.connect('submit', lambda c, prompt: self.send(prompt))
         self.composer.connect('stop', lambda c: self.controller.interrupt())
+        self.status_bar = StatusBar()
+        self.status_bar.set_effort(config.get('effort'), None)
+        self.status_bar.connect('effort-changed', lambda b, effort: self.set_effort(effort or None))
         self.history_panel = HistoryPanel()
         self.history_panel.connect('open', lambda p, conv: self.open_conversation(conv))
         self.history_panel.connect('delete', lambda p, conv: self.delete_conversation(conv))
@@ -57,6 +62,7 @@ class LensWindow(Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=self.chat)
         view.add_top_bar(header)
         view.add_bottom_bar(self.composer)
+        view.add_bottom_bar(self.status_bar)
 
         # In narrow windows the history overlays the chat.
         self._split = Adw.OverlaySplitView(sidebar=self.history_panel, content=view,
@@ -105,6 +111,11 @@ class LensWindow(Adw.ApplicationWindow):
         taken = self.composer.take(prompt)
         if taken:
             self.controller.send(*taken)
+
+    def set_effort(self, effort):
+        """Apply an effort level (None: the model's default) and remember it."""
+        self.controller.set_effort(effort)
+        save_config(self.config, self.config_path)
 
     def new_conversation(self):
         self.controller.new_conversation()
@@ -197,3 +208,12 @@ class LensWindow(Adw.ApplicationWindow):
 
     def notify(self, title, body):
         self.get_application().notify_if_hidden(title, body)
+
+    def show_context(self, usage):
+        self.status_bar.set_context(usage)
+
+    def show_limits(self, limits):
+        self.status_bar.set_limits(limits)
+
+    def show_effort(self, effort):
+        self.status_bar.set_effort(self.config.get('effort'), effort)

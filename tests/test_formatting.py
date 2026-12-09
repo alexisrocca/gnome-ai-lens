@@ -1,0 +1,45 @@
+"""Display strings for usage, limits and effort."""
+
+import datetime
+import time
+import unittest
+
+from gnome_ai_lens.ui.formatting import effort_label, percent, resets, tokens, window_title
+
+
+def at(day, hour, minute=0):
+    return time.mktime(datetime.datetime.combine(day, datetime.time(hour, minute)).timetuple())
+
+
+class FormattingTest(unittest.TestCase):
+    def test_tokens(self):
+        self.assertEqual(tokens(850), '850')
+        self.assertEqual(tokens(37317), '37 k')
+        self.assertEqual(tokens(1_000_000), '1 M')
+        self.assertEqual(tokens(1_500_000), '1,5 M')
+
+    def test_percent(self):
+        self.assertEqual(percent(0.536), '54 %')
+        self.assertEqual(percent(0), '0 %')
+
+    def test_effort_label(self):
+        self.assertEqual(effort_label('xhigh'), 'Muy alto')
+        self.assertEqual(effort_label(None), 'Predeterminado')
+        self.assertEqual(effort_label('ultra'), 'ultra', 'unknown levels are shown as they are')
+
+    def test_window_title(self):
+        self.assertEqual(window_title('five_hour'), 'Sesión de 5 horas')
+        self.assertEqual(window_title('seven_day'), 'Semana')
+        self.assertEqual(window_title('seven_day_haiku'), 'Seven day haiku')
+
+    def test_resets(self):
+        today = datetime.date(2026, 12, 9)  # a Wednesday
+        now = at(today, 10)
+        self.assertEqual(resets(at(today, 23, 30), now), 'hoy a las 23:30')
+        self.assertEqual(resets(at(today + datetime.timedelta(days=1), 8), now), 'mañana a las 08:00')
+        self.assertEqual(resets(at(today + datetime.timedelta(days=4), 12), now), 'el dom 13 a las 12:00')
+        self.assertEqual(resets(at(today + datetime.timedelta(days=9), 12), now), 'el 18 dic a las 12:00')
+
+
+if __name__ == '__main__':
+    unittest.main()
