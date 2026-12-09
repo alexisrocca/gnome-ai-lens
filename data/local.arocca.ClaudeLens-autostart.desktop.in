@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Claude Lens
-Comment=Mantiene Claude Lens disponible en segundo plano
-Exec=@BINDIR@/claude-lens --background
-Icon=local.arocca.ClaudeLens
-Terminal=false
-NoDisplay=true
-X-GNOME-Autostart-enabled=true

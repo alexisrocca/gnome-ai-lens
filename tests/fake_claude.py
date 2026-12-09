@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stand-in for `claude -p --input-format stream-json --output-format stream-json`.
 
-Reproduces what the real Claude Code does in the parts Claude Lens uses, with no
+Reproduces what the real Claude Code does in the parts GNOME AI Lens uses, with no
 network and no cost:
 
 - Replies "echo (N images): <text>" to each message, or the text verbatim if it
@@ -78,7 +78,7 @@ def ask_permission():
     request_id = str(uuid.uuid4())
     out({'type': 'control_request', 'request_id': request_id, 'request': {
         'subtype': 'can_use_tool', 'tool_name': 'Bash', 'display_name': 'Bash',
-        'input': {'command': 'touch /tmp/claude-lens-test', 'description': 'Create a file'},
+        'input': {'command': 'touch /tmp/gnome-ai-lens-test', 'description': 'Create a file'},
         'description': 'Create a file',
         'permission_suggestions': [{'type': 'addRules', 'behavior': 'allow',
                                     'destination': 'localSettings',
@@ -110,7 +110,7 @@ for line in sys.stdin:
         out({'type': 'assistant', 'session_id': session, 'parent_tool_use_id': None,
              'message': {'role': 'assistant', 'content': [
                  {'type': 'tool_use', 'id': 'toolu_1', 'name': 'Bash',
-                  'input': {'command': 'touch /tmp/claude-lens-test'}}]}})
+                  'input': {'command': 'touch /tmp/gnome-ai-lens-test'}}]}})
         out({'type': 'user', 'session_id': session, 'parent_tool_use_id': None,
              'message': {'role': 'user', 'content': [
                  {'type': 'tool_result', 'tool_use_id': 'toolu_1', 'is_error': not allowed,

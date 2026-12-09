@@ -1,11 +1,11 @@
 # Arquitectura
 
-Claude Lens se compone de dos piezas: una **extensión de GNOME Shell** (GJS), que realiza
+GNOME AI Lens se compone de dos piezas: una **extensión de GNOME Shell** (GJS), que realiza
 las tareas que solo pueden ejecutarse dentro del compositor, y una **aplicación GTK 4**
 (Python), que mantiene la conversación con Claude Code.
 
 ```
- atajo / panel / D-Bus           claude-lens --image <png>           stdin/stdout
+ atajo / panel / D-Bus           gnome-ai-lens --image <png>           stdin/stdout
 ┌──────────────────────┐  spawn  ┌──────────────────────────┐  JSON  ┌──────────────┐
 │ extensión (GJS)      │ ──────▶ │ app (instancia única)    │ ◀────▶ │ claude -p    │
 │ capture · launcher   │ ◀────── │ controller · ui · history│        │ (Claude Code)│

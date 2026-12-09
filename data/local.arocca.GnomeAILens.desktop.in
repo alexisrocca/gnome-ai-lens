@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Claude Lens
+Name=GNOME AI Lens
 Comment=Consulte a Claude sobre lo que se muestra en pantalla
-Exec=@BINDIR@/claude-lens --show
-Icon=local.arocca.ClaudeLens
+Exec=@BINDIR@/gnome-ai-lens --show
+Icon=local.arocca.GnomeAILens
 Terminal=false
 Categories=Utility;
 Keywords=claude;ia;ai;captura;asistente;

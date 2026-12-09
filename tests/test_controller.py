@@ -11,8 +11,8 @@ from pathlib import Path
 
 from support import MISSING_SESSION, FakeClaude, run_until
 
-from claude_lens.config import DEFAULT_CONFIG
-from claude_lens.conversation import ConversationController, History
+from gnome_ai_lens.config import DEFAULT_CONFIG
+from gnome_ai_lens.conversation import ConversationController, History
 
 from gi.repository import GdkPixbuf
 
@@ -146,7 +146,7 @@ class ControllerTest(unittest.TestCase):
         crash = self.fake.dir / 'crash.sh'
         crash.write_text('#!/bin/sh\necho "something went wrong" >&2\nexit 3\n')
         crash.chmod(0o755)
-        os.environ['CLAUDE_LENS_CLAUDE'] = str(crash)  # FakeClaude restores the environment
+        os.environ['GNOME_AI_LENS_CLAUDE'] = str(crash)  # FakeClaude restores the environment
         self.controller.send('hello')
         self.assertTrue(run_until(lambda: not self.controller.busy))
         error = self.controller.conversation.items[-1]
@@ -154,7 +154,7 @@ class ControllerTest(unittest.TestCase):
         self.assertIn('something went wrong', error['text'])
 
     def test_missing_binary_is_reported(self):
-        os.environ['CLAUDE_LENS_CLAUDE'] = str(Path(tempfile.gettempdir()) / 'missing-claude')
+        os.environ['GNOME_AI_LENS_CLAUDE'] = str(Path(tempfile.gettempdir()) / 'missing-claude')
         self.assertTrue(self.controller.send('hello'))
         self.assertFalse(self.controller.busy)
         self.assertIn('No se pudo iniciar Claude Code', self.controller.conversation.items[-1]['text'])

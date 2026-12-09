@@ -8,9 +8,9 @@ from pathlib import Path
 from gi.repository import GLib
 
 log = logging.getLogger(__name__)
-APP_ID = 'local.arocca.ClaudeLens'
-CONFIG_PATH = Path(GLib.get_user_config_dir()) / 'claude-lens' / 'config.json'
-HISTORY_DIR = Path(GLib.get_user_data_dir()) / 'claude-lens' / 'history'
+APP_ID = 'local.arocca.GnomeAILens'
+CONFIG_PATH = Path(GLib.get_user_config_dir()) / 'gnome-ai-lens' / 'config.json'
+HISTORY_DIR = Path(GLib.get_user_data_dir()) / 'gnome-ai-lens' / 'history'
 
 DEFAULT_CONFIG = {
     # Claude Code model ("opus", "sonnet", "haiku" or an id); None = the user's default.

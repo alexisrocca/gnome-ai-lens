@@ -1,17 +1,19 @@
 # Maintainer: Alexis Rocca <https://github.com/alexisrocca>
-pkgname=claude-lens
+pkgname=gnome-ai-lens
 pkgver=0.4.0
 pkgrel=1
 pkgdesc="Select an area of the screen in GNOME and ask Claude about it (uses Claude Code)"
 arch=('any')
-url="https://github.com/alexisrocca/claude-lens"
+url="https://github.com/alexisrocca/gnome-ai-lens"
 license=('MIT')
 depends=('python' 'python-gobject' 'gtk4' 'libadwaita' 'gnome-shell')
 optdepends=('claude-code: Claude Code CLI, unless installed with the official installer'
             'python-matplotlib: render LaTeX formulas as images (otherwise shown as text)')
 makedepends=('git')
+conflicts=('claude-lens')
+replaces=('claude-lens')
 checkdepends=('python-gobject')
-install=claude-lens.install
+install=gnome-ai-lens.install
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=('SKIP')
 
@@ -23,6 +25,6 @@ check() {
 package() {
   cd "$pkgname"
   make install PREFIX=/usr DESTDIR="$pkgdir"
-  python -m compileall -q -d /usr/lib/claude-lens "$pkgdir/usr/lib/claude-lens"
+  python -m compileall -q -d /usr/lib/gnome-ai-lens "$pkgdir/usr/lib/gnome-ai-lens"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

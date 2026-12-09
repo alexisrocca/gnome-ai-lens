@@ -69,7 +69,7 @@ class ChatView(Gtk.Stack):
         chat = Gtk.Overlay(child=scroller)
         chat.add_overlay(self._to_end)
 
-        self._empty = Adw.StatusPage(icon_name='local.arocca.ClaudeLens-symbolic',
+        self._empty = Adw.StatusPage(icon_name='local.arocca.GnomeAILens-symbolic',
                                      title='Marcá algo en pantalla', css_classes=['compact'])
         self._empty.set_child(Gtk.Button(label='Marcar zona de pantalla', action_name='app.capture',
                                          halign=Gtk.Align.CENTER,

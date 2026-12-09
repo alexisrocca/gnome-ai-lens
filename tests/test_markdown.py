@@ -1,7 +1,7 @@
 import re
 import unittest
 
-from claude_lens.rendering.markdown import inline_markup, markdown_blocks, text_markup
+from gnome_ai_lens.rendering.markdown import inline_markup, markdown_blocks, text_markup
 
 from gi.repository import Pango
 

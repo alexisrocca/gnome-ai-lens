@@ -4,8 +4,8 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-EXTENSION_UUID = 'claude-lens@arocca.local'
-SCHEMA_ID = 'org.gnome.shell.extensions.claude-lens'
+EXTENSION_UUID = 'gnome-ai-lens@arocca.local'
+SCHEMA_ID = 'org.gnome.shell.extensions.gnome-ai-lens'
 # (schema key, description)
 SHORTCUTS = [
     ('capture-shortcut', 'Marcar zona de pantalla'),

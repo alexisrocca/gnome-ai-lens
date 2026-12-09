@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from claude_lens.desktop.images import image_png
+from gnome_ai_lens.desktop.images import image_png
 
 from gi.repository import GdkPixbuf
 

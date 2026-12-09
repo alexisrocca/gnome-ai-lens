@@ -9,13 +9,13 @@ import uuid
 
 from gi.repository import Gio, GLib
 
-SHELL_BUS = 'local.arocca.ClaudeLensShell'
-SHELL_PATH = '/local/arocca/ClaudeLensShell'
-SHELL_IFACE = 'local.arocca.ClaudeLensShell'
+SHELL_BUS = 'local.arocca.GnomeAILensShell'
+SHELL_PATH = '/local/arocca/GnomeAILensShell'
+SHELL_IFACE = 'local.arocca.GnomeAILensShell'
 
 
 def shell_capture(bus, on_unavailable):
-    """Ask the extension for a capture. It launches `claude-lens --image` with the result."""
+    """Ask the extension for a capture. It launches `gnome-ai-lens --image` with the result."""
     def done(conn, result):
         try:
             conn.call_finish(result)
@@ -28,7 +28,7 @@ def shell_capture(bus, on_unavailable):
 
 def portal_capture(bus, on_done):
     """Interactive capture through xdg-desktop-portal; on_done(path or None)."""
-    token = 'claudelens' + uuid.uuid4().hex[:8]
+    token = 'gnomeailens' + uuid.uuid4().hex[:8]
     sender = bus.get_unique_name()[1:].replace('.', '_')
     request_path = f'/org/freedesktop/portal/desktop/request/{sender}/{token}'
     subscription = []

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GNOME AI Lens
+Comment=Mantiene GNOME AI Lens disponible en segundo plano
+Exec=@BINDIR@/gnome-ai-lens --background
+Icon=local.arocca.GnomeAILens
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

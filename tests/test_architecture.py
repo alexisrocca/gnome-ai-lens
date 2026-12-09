@@ -8,9 +8,9 @@ import ast
 import unittest
 from pathlib import Path
 
-PACKAGE = Path(__file__).resolve().parent.parent / 'src' / 'claude_lens'
+PACKAGE = Path(__file__).resolve().parent.parent / 'src' / 'gnome_ai_lens'
 
-# package -> claude_lens packages it may import
+# package -> gnome_ai_lens packages it may import
 ALLOWED = {
     'claude': set(),
     'rendering': set(),
@@ -23,7 +23,7 @@ GTK_MODULES = {'Gtk', 'Gdk', 'Adw'}
 
 
 def imports(path):
-    """(imported claude_lens packages, imported gi.repository modules)."""
+    """(imported gnome_ai_lens packages, imported gi.repository modules)."""
     tree = ast.parse(path.read_text())
     package_depth = len(path.relative_to(PACKAGE).parts) - 1
     internal, gi = set(), set()
@@ -32,9 +32,9 @@ def imports(path):
             continue
         if node.module == 'gi.repository':
             gi.update(alias.name for alias in node.names)
-        elif node.level > package_depth:  # climbs up to claude_lens: from ..x import
+        elif node.level > package_depth:  # climbs up to gnome_ai_lens: from ..x import
             internal.add((node.module or '').split('.')[0])
-        elif node.module and node.module.startswith('claude_lens.'):
+        elif node.module and node.module.startswith('gnome_ai_lens.'):
             internal.add(node.module.split('.')[1])
     return internal, gi
 

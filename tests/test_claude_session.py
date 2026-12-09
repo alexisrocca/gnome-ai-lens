@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from claude_lens.claude import ClaudeSession, is_missing_session
-from claude_lens.config import DEFAULT_CONFIG
+from gnome_ai_lens.claude import ClaudeSession, is_missing_session
+from gnome_ai_lens.config import DEFAULT_CONFIG
 
 from gi.repository import GLib
 
@@ -21,8 +21,8 @@ class SessionCase(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.log = Path(self._tmp.name) / 'argv.log'
-        self._env = {k: os.environ.get(k) for k in ('CLAUDE_LENS_CLAUDE', 'FAKE_CLAUDE_LOG')}
-        os.environ['CLAUDE_LENS_CLAUDE'] = str(FAKE)
+        self._env = {k: os.environ.get(k) for k in ('GNOME_AI_LENS_CLAUDE', 'FAKE_CLAUDE_LOG')}
+        os.environ['GNOME_AI_LENS_CLAUDE'] = str(FAKE)
         os.environ['FAKE_CLAUDE_LOG'] = str(self.log)
         self.events = []
         self.loop = GLib.MainLoop()
@@ -120,7 +120,7 @@ class SessionTest(SessionCase):
         self.assertEqual(self.events, [])
 
     def test_missing_binary_raises(self):
-        os.environ['CLAUDE_LENS_CLAUDE'] = '/does/not/exist/claude'
+        os.environ['GNOME_AI_LENS_CLAUDE'] = '/does/not/exist/claude'
         with self.assertRaises(OSError):
             self.session.send([{'type': 'text', 'text': 'hello'}])
 

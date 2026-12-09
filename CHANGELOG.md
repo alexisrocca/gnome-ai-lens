@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- Nuevo nombre: **GNOME AI Lens** (antes Claude Lens). Cambian el comando
+  (`gnome-ai-lens`), el identificador de la aplicación (`local.arocca.GnomeAILens`) y el de
+  la extensión (`gnome-ai-lens@arocca.local`). `install.sh` traslada la configuración, el
+  historial y los atajos de la instalación anterior y la elimina.
+- Nuevo ícono de la aplicación.
 - Reorganización del código por responsabilidad: paquetes `claude/` (comando, protocolo y
   proceso), `conversation/` (historial y controlador), `rendering/` y `desktop/`, y un
   widget por archivo en `ui/widgets/`. La extensión se divide en `capture.js`,

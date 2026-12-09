@@ -1,6 +1,6 @@
 import unittest
 
-from claude_lens.claude.tools import clip, tool_detail, tool_result_text
+from gnome_ai_lens.claude.tools import clip, tool_detail, tool_result_text
 
 
 class ToolDetailTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 """The application: a single background instance that receives captures on the command line.
 
-    claude-lens [--image PNG [--source "App — Window"]] [--show|--toggle|--new|--background]
+    gnome-ai-lens [--image PNG [--source "App — Window"]] [--show|--toggle|--new|--background]
 
 The first run keeps running (it starts with the session, with --background).
 Later runs, such as the ones launched by the extension, forward their arguments and exit.
@@ -43,7 +43,7 @@ class LensApp(Adw.Application):
 
     def do_handle_local_options(self, options):
         if options.contains('version'):
-            print(f'claude-lens {__version__}')
+            print(f'gnome-ai-lens {__version__}')
             return 0
         return -1  # continue: forward the command line to the primary instance
 
@@ -108,7 +108,7 @@ class LensApp(Adw.Application):
         notification = Gio.Notification.new(title)
         notification.set_body(body)
         notification.set_default_action('app.show')
-        self.send_notification('claude-lens', notification)
+        self.send_notification('gnome-ai-lens', notification)
 
     def capture(self):
         """Hide the chat and request a capture (from the extension or, if missing, the portal)."""
@@ -132,7 +132,7 @@ class LensApp(Adw.Application):
 
 
 def main(argv=None):
-    # CLAUDE_LENS_DEBUG=1 shows details (Claude Code processes, unexpected lines).
-    logging.basicConfig(format='claude-lens: %(levelname)s %(name)s: %(message)s',
-                        level=logging.DEBUG if os.environ.get('CLAUDE_LENS_DEBUG') else logging.INFO)
+    # GNOME_AI_LENS_DEBUG=1 shows details (Claude Code processes, unexpected lines).
+    logging.basicConfig(format='gnome-ai-lens: %(levelname)s %(name)s: %(message)s',
+                        level=logging.DEBUG if os.environ.get('GNOME_AI_LENS_DEBUG') else logging.INFO)
     return LensApp().run(argv if argv is not None else sys.argv)

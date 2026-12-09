@@ -1,10 +1,22 @@
-# Claude Lens
+<div align="center">
 
-[![CI](https://github.com/alexisrocca/claude-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/alexisrocca/claude-lens/actions/workflows/ci.yml)
+<img src="data/icons/local.arocca.GnomeAILens.svg" width="96" alt="">
 
-Claude Lens permite seleccionar una zona de la pantalla en GNOME y consultar a Claude
-sobre su contenido. Funciona sobre la sesión de Claude Code del usuario (`claude -p`),
-por lo que no requiere una clave de API: utiliza el plan contratado.
+# GNOME AI Lens
+
+**Seleccione una zona de la pantalla en GNOME y consulte a Claude sobre su contenido.**
+
+[![CI](https://github.com/alexisrocca/gnome-ai-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/alexisrocca/gnome-ai-lens/actions/workflows/ci.yml)
+[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+![GNOME 49–51](https://img.shields.io/badge/GNOME-49%E2%80%9351-4a86cf?logo=gnome&logoColor=white)
+![GTK 4 + libadwaita](https://img.shields.io/badge/GTK%204-libadwaita-4a86cf)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-CLI-d97757)
+![Arch Linux](https://img.shields.io/badge/Arch%20Linux-1793D1?logo=archlinux&logoColor=white)
+
+</div>
+
+GNOME AI Lens funciona sobre la sesión de Claude Code del usuario (`claude -p`), por lo que
+no requiere una clave de API: utiliza el plan contratado.
 
 ## Uso
 
@@ -52,7 +64,7 @@ herramientas que se ejecutan sin confirmación.
 ## Historial
 
 Cada conversación se guarda automáticamente, junto con sus capturas, en
-`~/.local/share/claude-lens/history/`. **F9** abre el historial, donde es posible buscar,
+`~/.local/share/gnome-ai-lens/history/`. **F9** abre el historial, donde es posible buscar,
 reabrir o eliminar conversaciones.
 
 Al reabrir una conversación, Claude retoma el contexto completo (`claude --resume`). Si
@@ -74,23 +86,23 @@ fórmulas LaTeX.
 En Wayland, GNOME Shell carga una extensión nueva recién al iniciar sesión nuevamente.
 
 **Arch / CachyOS:** `packaging/arch/PKGBUILD` genera el paquete del sistema. Luego, cada
-usuario debe activar la extensión con `gnome-extensions enable claude-lens@arocca.local`.
+usuario debe activar la extensión con `gnome-extensions enable gnome-ai-lens@arocca.local`.
 No se recomienda combinar ambas instalaciones: la instalación de usuario tiene prioridad.
 
 ## Preferencias
 
 Menú ⋮ → Preferencias (Ctrl+,): modelo, carpeta de trabajo, servidores MCP, tamaño de las
 capturas, cierre por inactividad, herramientas que no requieren permiso, atajos globales e
-historial. La configuración se guarda en `~/.config/claude-lens/config.json` y se aplica a
+historial. La configuración se guarda en `~/.config/gnome-ai-lens/config.json` y se aplica a
 partir del mensaje siguiente.
 
-La variable `CLAUDE_LENS_DEBUG=1` habilita el registro detallado de la comunicación con
+La variable `GNOME_AI_LENS_DEBUG=1` habilita el registro detallado de la comunicación con
 Claude Code.
 
 ## Desarrollo
 
 ```
-src/claude_lens/
+src/gnome_ai_lens/
   app.py          instancia única, línea de comandos y acciones
   config.py       rutas y config.json
   claude/         Claude Code: comando, protocolo stream-json, proceso y prompts

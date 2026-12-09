@@ -13,13 +13,13 @@ MISSING_SESSION = '00000000-0000-0000-0000-000000000000'
 
 
 class FakeClaude:
-    """Context with CLAUDE_LENS_CLAUDE pointing to the fake claude and its argument log."""
+    """Context with GNOME_AI_LENS_CLAUDE pointing to the fake claude and its argument log."""
 
     def __enter__(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
         self.log = self.dir / 'argv.log'
-        self._env = mock.patch.dict(os.environ, {'CLAUDE_LENS_CLAUDE': str(FAKE_CLAUDE),
+        self._env = mock.patch.dict(os.environ, {'GNOME_AI_LENS_CLAUDE': str(FAKE_CLAUDE),
                                                  'FAKE_CLAUDE_LOG': str(self.log)})
         self._env.start()
         return self

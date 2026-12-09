@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Loads the extension in a fully isolated headless GNOME Shell (its own HOME, data,
 # configuration, runtime and D-Bus) and asks it for a capture over D-Bus.
-# Mouse selection is replaced by a fixed rectangle and claude-lens by a log of its
+# Mouse selection is replaced by a fixed rectangle and gnome-ai-lens by a log of its
 # arguments. Needs gnome-shell.
 set -euo pipefail
 
 cd "$(dirname "$(readlink -f "$0")")/.."
-UUID=claude-lens@arocca.local
+UUID=gnome-ai-lens@arocca.local
 
-if [[ -z "${CLAUDE_LENS_IN_BUS:-}" ]]; then
+if [[ -z "${GNOME_AI_LENS_IN_BUS:-}" ]]; then
   command -v gnome-shell >/dev/null || { echo "gnome-shell is required." >&2; exit 1; }
   root=$(mktemp -d /tmp/clsh.XXXX)   # short: Wayland socket paths are limited to 108 bytes
   # shellcheck disable=SC2329  # invoked from the trap
@@ -27,22 +27,22 @@ if [[ -z "${CLAUDE_LENS_IN_BUS:-}" ]]; then
   ext="$root/data/gnome-shell/extensions/$UUID"
   sed -i 's|const rect = await new SelectArea().selectAsync();|const rect = {x: 100, y: 100, width: 400, height: 300};|' \
       "$ext/capture.js"
-  sed "s|@BINDIR@|$root/home/.local/bin|" data/local.arocca.ClaudeLens.desktop.in \
-      > "$root/data/applications/local.arocca.ClaudeLens.desktop"
+  sed "s|@BINDIR@|$root/home/.local/bin|" data/local.arocca.GnomeAILens.desktop.in \
+      > "$root/data/applications/local.arocca.GnomeAILens.desktop"
   # shellcheck disable=SC2016  # variables expand in the generated script
   printf '#!/bin/sh\necho "$* | token=${XDG_ACTIVATION_TOKEN:+yes}" >> %s/calls.log\n' "$root" \
-      > "$root/home/.local/bin/claude-lens"
-  chmod +x "$root/home/.local/bin/claude-lens"
+      > "$root/home/.local/bin/gnome-ai-lens"
+  chmod +x "$root/home/.local/bin/gnome-ai-lens"
   printf "[org/gnome/shell]\nenabled-extensions=['%s']\ndisable-user-extensions=false\n" "$UUID" \
       > "$root/config/glib-2.0/settings/keyfile"
   status=0
   HOME="$root/home" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config" \
-    XDG_RUNTIME_DIR="$root/run" GSETTINGS_BACKEND=keyfile CLAUDE_LENS_IN_BUS="$root" \
+    XDG_RUNTIME_DIR="$root/run" GSETTINGS_BACKEND=keyfile GNOME_AI_LENS_IN_BUS="$root" \
     dbus-run-session -- "$0" 2>/dev/null || status=$?
   exit "$status"
 fi
 
-root=$CLAUDE_LENS_IN_BUS
+root=$GNOME_AI_LENS_IN_BUS
 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 > "$root/shell.log" 2>&1 &
 shell_pid=$!
 trap 'kill $shell_pid 2>/dev/null || true' EXIT
@@ -51,14 +51,14 @@ fail() { echo "  ✗ $*"; status=1; }
 pass() { echo "  ✓ $*"; }
 status=0
 for _ in $(seq 60); do
-  gdbus introspect --session --dest local.arocca.ClaudeLensShell \
-    --object-path /local/arocca/ClaudeLensShell >/dev/null 2>&1 && break
+  gdbus introspect --session --dest local.arocca.GnomeAILensShell \
+    --object-path /local/arocca/GnomeAILensShell >/dev/null 2>&1 && break
   sleep 0.5
 done
 
 echo "Extension on GNOME Shell $(gnome-shell --version | grep -o '[0-9.]\+')"
-if gdbus call --session --dest local.arocca.ClaudeLensShell --object-path /local/arocca/ClaudeLensShell \
-     --method local.arocca.ClaudeLensShell.Capture >/dev/null 2>&1; then
+if gdbus call --session --dest local.arocca.GnomeAILensShell --object-path /local/arocca/GnomeAILensShell \
+     --method local.arocca.GnomeAILensShell.Capture >/dev/null 2>&1; then
   pass "exports Capture() over D-Bus"
 else
   fail "does not export Capture() over D-Bus"
@@ -67,7 +67,7 @@ for _ in $(seq 20); do [[ -s "$root/calls.log" ]] && break; sleep 0.25; done
 
 call=$(cat "$root/calls.log" 2>/dev/null || true)
 png=$(grep -o '/[^ ]*\.png' <<< "$call" || true)
-if [[ -n $png ]]; then pass "launched claude-lens with the capture"; else fail "did not launch claude-lens ($call)"; fi
+if [[ -n $png ]]; then pass "launched gnome-ai-lens with the capture"; else fail "did not launch gnome-ai-lens ($call)"; fi
 if [[ -n $png ]] && python3 -c "
 import sys, gi; gi.require_version('GdkPixbuf', '2.0'); from gi.repository import GdkPixbuf
 p = GdkPixbuf.Pixbuf.new_from_file(sys.argv[1]); sys.exit((p.get_width(), p.get_height()) != (400, 300))" "$png"; then
@@ -80,7 +80,7 @@ if [[ $call == *"token=yes"* ]]; then
 else
   fail "without an activation token"
 fi
-if grep -qiE "JS ERROR|claude-lens@arocca.local.*(error|warning)|Gjs-WARNING" "$root/shell.log"; then
+if grep -qiE "JS ERROR|gnome-ai-lens@arocca.local.*(error|warning)|Gjs-WARNING" "$root/shell.log"; then
   fail "errors in the GNOME Shell log:"; grep -iE "JS ERROR|Gjs-WARNING" "$root/shell.log" | head
 else
   pass "no errors or warnings in the GNOME Shell log"

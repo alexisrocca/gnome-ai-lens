@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.claude-lens"
-          path="/org/gnome/shell/extensions/claude-lens/">
+  <schema id="org.gnome.shell.extensions.gnome-ai-lens"
+          path="/org/gnome/shell/extensions/gnome-ai-lens/">
     <key name="capture-shortcut" type="as">
       <default><![CDATA[['<Super><Shift>a']]]></default>
       <summary>Seleccionar una zona de la pantalla y enviarla a Claude</summary>

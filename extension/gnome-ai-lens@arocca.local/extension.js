@@ -1,15 +1,15 @@
-// Claude Lens: select an area of the screen and ask Claude about it.
+// GNOME AI Lens: select an area of the screen and ask Claude about it.
 //
 // The extension only does what has to happen inside GNOME Shell: global shortcuts,
-// the panel icon and the area capture. The chat is the claude-lens app, which
-// receives the capture through `claude-lens --image`.
+// the panel icon and the area capture. The chat is the gnome-ai-lens app, which
+// receives the capture through `gnome-ai-lens --image`.
 //
 //   capture.js    area selector and capture
 //   launcher.js   launches the app with an activation token
 //   indicator.js  panel icon and menu
 //
 // The app can also request a capture over D-Bus (its capture button):
-// local.arocca.ClaudeLensShell.Capture().
+// local.arocca.GnomeAILensShell.Capture().
 import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -21,22 +21,22 @@ import {captureArea} from './capture.js';
 import {LensIndicator} from './indicator.js';
 import {launch} from './launcher.js';
 
-const BUS_NAME = 'local.arocca.ClaudeLensShell';
-const OBJECT_PATH = '/local/arocca/ClaudeLensShell';
+const BUS_NAME = 'local.arocca.GnomeAILensShell';
+const OBJECT_PATH = '/local/arocca/GnomeAILensShell';
 const DBUS_IFACE = `
 <node>
-  <interface name="local.arocca.ClaudeLensShell">
+  <interface name="local.arocca.GnomeAILensShell">
     <method name="Capture"/>
   </interface>
 </node>`;
 const SHORTCUTS = ['capture-shortcut', 'chat-shortcut'];
 
-export default class ClaudeLensExtension extends Extension {
+export default class GnomeAILensExtension extends Extension {
     enable() {
         this._busy = false;
         this._settings = this.getSettings();
 
-        this._indicator = new LensIndicator(`${this.path}/icons/claude-lens-symbolic.svg`, {
+        this._indicator = new LensIndicator(`${this.path}/icons/gnome-ai-lens-symbolic.svg`, {
             capture: () => this.capture(),
             chat: () => launch(['--show']),
             newConversation: () => launch(['--new']),
@@ -86,8 +86,8 @@ export default class ClaudeLensExtension extends Extension {
                 launch(args);
             }
         } catch (error) {
-            console.error(`Claude Lens: capture failed: ${error.message}`);
-            Main.notifyError('Claude Lens', `No se pudo capturar: ${error.message}`);
+            console.error(`GNOME AI Lens: capture failed: ${error.message}`);
+            Main.notifyError('GNOME AI Lens', `No se pudo capturar: ${error.message}`);
         } finally {
             this._busy = false;
         }

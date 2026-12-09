@@ -7,8 +7,8 @@ target-version = "py312"
 select = ["E", "F", "W", "B", "I", "UP", "SIM", "C4", "RET", "PIE"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["claude_lens"]
-# gi.repository goes after claude_lens: the package pins the GTK versions (gi.require_version).
+known-first-party = ["gnome_ai_lens"]
+# gi.repository goes after gnome_ai_lens: the package pins the GTK versions (gi.require_version).
 section-order = ["future", "standard-library", "third-party", "first-party", "gi", "local-folder"]
 
 [tool.ruff.lint.isort.sections]

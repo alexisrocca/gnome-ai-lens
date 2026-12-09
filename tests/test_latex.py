@@ -1,8 +1,8 @@
 import struct
 import unittest
 
-from claude_lens.rendering.latex_image import render_png, renderer_available
-from claude_lens.rendering.latex_markup import split_lines, to_markup
+from gnome_ai_lens.rendering.latex_image import render_png, renderer_available
+from gnome_ai_lens.rendering.latex_markup import split_lines, to_markup
 
 from gi.repository import GdkPixbuf, Pango
 

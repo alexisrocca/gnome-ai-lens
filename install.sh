@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Claude Lens for the current user (~/.local), without sudo.
+# Installs GNOME AI Lens for the current user (~/.local), without sudo.
 # User-facing messages are in Spanish, like the application.
 set -euo pipefail
 
@@ -10,8 +10,8 @@ CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 MAKE_ARGS=(PREFIX="$PREFIX" AUTOSTARTDIR="$CONFIG_HOME/autostart"
            EXTENSIONDIR="$DATA_HOME/gnome-shell/extensions")
-UUID=claude-lens@arocca.local
-APP_PATTERN='^python3 -m claude_lens'  # anchored so it never matches other commands
+UUID=gnome-ai-lens@arocca.local
+APP_PATTERN='^python3 -m gnome_ai_lens'  # anchored so it never matches other commands
 
 bold=$'\e[1m'; green=$'\e[32m'; yellow=$'\e[33m'; red=$'\e[31m'; reset=$'\e[0m'
 info() { printf '%s==>%s %s\n' "$bold" "$reset" "$*"; }
@@ -21,7 +21,7 @@ die()  { printf '%serror:%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
 usage() {
   cat <<'USAGE'
-Instala Claude Lens para el usuario actual (~/.local), sin privilegios de administrador.
+Instala GNOME AI Lens para el usuario actual (~/.local), sin privilegios de administrador.
 
   ./install.sh               Instala o actualiza.
   ./install.sh --uninstall   Desinstala. Se conservan la configuración y el historial.
@@ -34,25 +34,73 @@ refresh_caches() {
 }
 
 stop_app() {
-  # Version 0.2 was a single file: claude_lens.py.
   pkill -f "$APP_PATTERN" 2>/dev/null || true
-  pkill -f "^python3 $DATA_HOME/claude-lens/claude_lens.py" 2>/dev/null || true
 }
 
-remove_old_layout() {
-  rm -f "$DATA_HOME/claude-lens/claude_lens.py"
-  rm -rf "$DATA_HOME/claude-lens/__pycache__"
+# Until version 0.4 the project was called Claude Lens (and in 0.2 it was a single
+# claude_lens.py file). Move its configuration, history and shortcuts to the new
+# name and remove its files, so both versions are never installed side by side.
+LEGACY_UUID=claude-lens@arocca.local
+LEGACY_APP_ID=local.arocca.ClaudeLens
+LEGACY_SETTINGS=/org/gnome/shell/extensions/claude-lens/
+NEW_SETTINGS=/org/gnome/shell/extensions/gnome-ai-lens/
+
+move_legacy_dir() {
+  local old=$1 new=$2
+  [[ -e $old && ! -e $new ]] || return 0
+  mkdir -p "$(dirname "$new")"
+  mv "$old" "$new"
+  ok "Datos de Claude Lens trasladados a $new"
+}
+
+migrate_legacy() {
+  pkill -f '^python3 -m claude_lens' 2>/dev/null || true
+  pkill -f "^python3 $DATA_HOME/claude-lens/claude_lens.py" 2>/dev/null || true
+
+  move_legacy_dir "$CONFIG_HOME/claude-lens" "$CONFIG_HOME/gnome-ai-lens"
+  move_legacy_dir "$DATA_HOME/claude-lens/history" "$DATA_HOME/gnome-ai-lens/history"
+
+  if command -v dconf >/dev/null; then
+    local settings
+    settings=$(dconf dump "$LEGACY_SETTINGS" 2>/dev/null || true)
+    if [[ -n $settings && -z $(dconf dump "$NEW_SETTINGS" 2>/dev/null || true) ]]; then
+      dconf load "$NEW_SETTINGS" <<<"$settings"
+      ok "Atajos de teclado de Claude Lens conservados"
+    fi
+    dconf reset -f "$LEGACY_SETTINGS" 2>/dev/null || true
+  fi
+
+  local enabled
+  enabled=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || true)
+  if [[ $enabled == *"'$LEGACY_UUID'"* ]]; then
+    gnome-extensions disable "$LEGACY_UUID" 2>/dev/null || true
+    gsettings set org.gnome.shell enabled-extensions \
+      "$(python3 -c 'import ast, sys
+items = ast.literal_eval(sys.argv[1].replace("@as ", ""))
+print([item for item in items if item != sys.argv[2]])' "$enabled" "$LEGACY_UUID")"
+  fi
+
+  if [[ -e $PREFIX/bin/claude-lens || -d $DATA_HOME/gnome-shell/extensions/$LEGACY_UUID ]]; then
+    ok "Instalación anterior de Claude Lens eliminada"
+  fi
+  rm -rf "$PREFIX/lib/claude-lens" "$DATA_HOME/gnome-shell/extensions/$LEGACY_UUID" \
+         "$DATA_HOME/claude-lens/claude_lens.py" "$DATA_HOME/claude-lens/__pycache__"
+  rm -f "$PREFIX/bin/claude-lens" \
+        "$PREFIX/share/applications/$LEGACY_APP_ID.desktop" \
+        "$CONFIG_HOME/autostart/$LEGACY_APP_ID.desktop" \
+        "$PREFIX/share/icons/hicolor/scalable/apps/$LEGACY_APP_ID.svg" \
+        "$PREFIX/share/icons/hicolor/symbolic/apps/$LEGACY_APP_ID-symbolic.svg"
+  rmdir "$DATA_HOME/claude-lens" 2>/dev/null || true
 }
 
 uninstall() {
-  info "Desinstalando Claude Lens"
+  info "Desinstalando GNOME AI Lens"
   gnome-extensions disable "$UUID" 2>/dev/null || true
   stop_app
   make -s uninstall "${MAKE_ARGS[@]}"
-  remove_old_layout
   refresh_caches
-  ok "Desinstalación completa. Se conservan la configuración ($CONFIG_HOME/claude-lens)"
-  ok "y el historial ($DATA_HOME/claude-lens/history); pueden eliminarse manualmente."
+  ok "Desinstalación completa. Se conservan la configuración ($CONFIG_HOME/gnome-ai-lens)"
+  ok "y el historial ($DATA_HOME/gnome-ai-lens/history); pueden eliminarse manualmente."
 }
 
 check_deps() {
@@ -111,13 +159,13 @@ install() {
   check_deps
   info "Instalando en $PREFIX"
   stop_app
-  remove_old_layout
+  migrate_legacy
   make -s install "${MAKE_ARGS[@]}"
   refresh_caches
-  ok "claude-lens en $PREFIX/bin; inicio automático en $CONFIG_HOME/autostart"
+  ok "gnome-ai-lens en $PREFIX/bin; inicio automático en $CONFIG_HOME/autostart"
   enable_extension
-  setsid -f "$PREFIX/bin/claude-lens" --background >/dev/null 2>&1
-  ok "Claude Lens en ejecución en segundo plano"
+  setsid -f "$PREFIX/bin/gnome-ai-lens" --background >/dev/null 2>&1
+  ok "GNOME AI Lens en ejecución en segundo plano"
   echo
   ok "${bold}Instalación completa.${reset} Super+Shift+A: seleccionar una zona · Super+Shift+C: mostrar el chat"
 }

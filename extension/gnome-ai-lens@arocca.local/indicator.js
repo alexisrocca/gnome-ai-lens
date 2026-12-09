@@ -1,4 +1,4 @@
-// Panel icon with the Claude Lens menu.
+// Panel icon with the GNOME AI Lens menu.
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -13,7 +13,7 @@ class LensIndicator extends PanelMenu.Button {
      * @param {{capture: Function, chat: Function, newConversation: Function}} actions
      */
     constructor(iconPath, actions) {
-        super(0.5, 'Claude Lens');
+        super(0.5, 'GNOME AI Lens');
         this.add_child(new St.Icon({
             gicon: Gio.icon_new_for_string(iconPath),
             style_class: 'system-status-icon',

@@ -12,7 +12,7 @@ from .composer import Composer
 from .history_panel import HistoryPanel
 from .widgets import AssistantMessage, PermissionCard, ToolRow
 
-APP_TITLE = 'Claude Lens'
+APP_TITLE = 'GNOME AI Lens'
 
 
 class LensWindow(Adw.ApplicationWindow):

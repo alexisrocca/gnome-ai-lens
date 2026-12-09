@@ -291,7 +291,7 @@ class ConversationController:
         request = event.get('request', {})
         request_id = event['request_id']
         if request.get('subtype') != 'can_use_tool':
-            self.session.reject_control(request_id, 'No soportado por Claude Lens')
+            self.session.reject_control(request_id, 'No soportado por GNOME AI Lens')
             return
         self._finish_reply()
         item = self.conversation.add({'kind': 'permission', 'verdict': None, 'request': clip({

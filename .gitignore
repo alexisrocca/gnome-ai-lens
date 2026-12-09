@@ -1,7 +1,7 @@
 __pycache__/
 *.pyc
-/claude-lens-*.tar.gz
+/gnome-ai-lens-*.tar.gz
 /packaging/arch/src/
 /packaging/arch/pkg/
 /packaging/arch/*.pkg.tar.*
-/packaging/arch/claude-lens/
+/packaging/arch/gnome-ai-lens/

@@ -6,7 +6,7 @@ PREFIX        ?= /usr/local
 BINDIR        ?= $(PREFIX)/bin
 LIBDIR        ?= $(PREFIX)/lib
 DATADIR       ?= $(PREFIX)/share
-PKGLIBDIR     ?= $(LIBDIR)/claude-lens
+PKGLIBDIR     ?= $(LIBDIR)/gnome-ai-lens
 EXTENSIONDIR  ?= $(DATADIR)/gnome-shell/extensions
 AUTOSTARTDIR  ?= /etc/xdg/autostart
 DESTDIR       ?=
@@ -15,9 +15,9 @@ PYTHON  ?= python3
 RUFF    ?= ruff
 INSTALL ?= install
 
-APP_ID  := local.arocca.ClaudeLens
-UUID    := claude-lens@arocca.local
-VERSION := $(shell sed -n "s/^__version__ = '\(.*\)'/\1/p" src/claude_lens/__init__.py)
+APP_ID  := local.arocca.GnomeAILens
+UUID    := gnome-ai-lens@arocca.local
+VERSION := $(shell sed -n "s/^__version__ = '\(.*\)'/\1/p" src/gnome_ai_lens/__init__.py)
 EXT     := extension/$(UUID)
 
 export PYTHONPATH := $(CURDIR)/src$(if $(PYTHONPATH),:$(PYTHONPATH))
@@ -57,12 +57,12 @@ check: lint test
 install:
 	# App: private Python package and its launcher
 	$(INSTALL) -d "$(DESTDIR)$(PKGLIBDIR)" "$(DESTDIR)$(BINDIR)"
-	rm -rf "$(DESTDIR)$(PKGLIBDIR)/claude_lens"
-	cp -r src/claude_lens "$(DESTDIR)$(PKGLIBDIR)/"
+	rm -rf "$(DESTDIR)$(PKGLIBDIR)/gnome_ai_lens"
+	cp -r src/gnome_ai_lens "$(DESTDIR)$(PKGLIBDIR)/"
 	find "$(DESTDIR)$(PKGLIBDIR)" -name __pycache__ -prune -exec rm -rf {} +
-	chmod -R u=rwX,go=rX "$(DESTDIR)$(PKGLIBDIR)/claude_lens"
-	sed 's|@PKGLIBDIR@|$(PKGLIBDIR)|g' data/claude-lens.in > "$(DESTDIR)$(BINDIR)/claude-lens"
-	chmod 755 "$(DESTDIR)$(BINDIR)/claude-lens"
+	chmod -R u=rwX,go=rX "$(DESTDIR)$(PKGLIBDIR)/gnome_ai_lens"
+	sed 's|@PKGLIBDIR@|$(PKGLIBDIR)|g' data/gnome-ai-lens.in > "$(DESTDIR)$(BINDIR)/gnome-ai-lens"
+	chmod 755 "$(DESTDIR)$(BINDIR)/gnome-ai-lens"
 	# Desktop: application entry, session autostart and icons
 	$(INSTALL) -d "$(DESTDIR)$(DATADIR)/applications" "$(DESTDIR)$(AUTOSTARTDIR)"
 	sed 's|@BINDIR@|$(BINDIR)|g' data/$(APP_ID).desktop.in > "$(DESTDIR)$(DATADIR)/applications/$(APP_ID).desktop"
@@ -79,7 +79,7 @@ install:
 
 uninstall:
 	rm -rf "$(DESTDIR)$(PKGLIBDIR)" "$(DESTDIR)$(EXTENSIONDIR)/$(UUID)"
-	rm -f "$(DESTDIR)$(BINDIR)/claude-lens" \
+	rm -f "$(DESTDIR)$(BINDIR)/gnome-ai-lens" \
 	      "$(DESTDIR)$(DATADIR)/applications/$(APP_ID).desktop" \
 	      "$(DESTDIR)$(AUTOSTARTDIR)/$(APP_ID).desktop" \
 	      "$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP_ID).svg" \
@@ -87,8 +87,8 @@ uninstall:
 
 # Tarball of the current version (what GitHub publishes for tag v$(VERSION)).
 dist:
-	git archive --prefix=claude-lens-$(VERSION)/ -o claude-lens-$(VERSION).tar.gz HEAD
+	git archive --prefix=gnome-ai-lens-$(VERSION)/ -o gnome-ai-lens-$(VERSION).tar.gz HEAD
 
 clean:
 	find . -name __pycache__ -prune -exec rm -rf {} +
-	rm -f claude-lens-*.tar.gz
+	rm -f gnome-ai-lens-*.tar.gz

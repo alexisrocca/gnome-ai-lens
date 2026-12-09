@@ -10,8 +10,8 @@ from .prompts import system_prompt
 
 
 def claude_bin() -> str:
-    """The Claude Code executable. CLAUDE_LENS_CLAUDE overrides it (used by the tests)."""
-    override = os.environ.get('CLAUDE_LENS_CLAUDE')
+    """The Claude Code executable. GNOME_AI_LENS_CLAUDE overrides it (used by the tests)."""
+    override = os.environ.get('GNOME_AI_LENS_CLAUDE')
     if override:
         return override
     found = shutil.which('claude')

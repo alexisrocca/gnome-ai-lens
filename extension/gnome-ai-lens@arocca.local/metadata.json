@@ -1,0 +1,9 @@
+{
+  "uuid": "gnome-ai-lens@arocca.local",
+  "name": "GNOME AI Lens",
+  "description": "Seleccione una zona de la pantalla y consulte a Claude sobre su contenido. El chat se encuentra en la aplicación gnome-ai-lens.",
+  "shell-version": ["49", "50", "51"],
+  "url": "https://github.com/alexisrocca/gnome-ai-lens",
+  "settings-schema": "org.gnome.shell.extensions.gnome-ai-lens",
+  "version": 2
+}

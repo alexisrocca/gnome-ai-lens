@@ -5,9 +5,9 @@ import time
 import unittest
 from pathlib import Path
 
-from claude_lens.claude.prompts import QUICK_ACTIONS
-from claude_lens.conversation.history import History, conversation_title
-from claude_lens.ui.formatting import when
+from gnome_ai_lens.claude.prompts import QUICK_ACTIONS
+from gnome_ai_lens.conversation.history import History, conversation_title
+from gnome_ai_lens.ui.formatting import when
 
 
 class HistoryTest(unittest.TestCase):
@@ -48,7 +48,7 @@ class HistoryTest(unittest.TestCase):
         new = self.history.new()
         new.add({'kind': 'note', 'text': 'nueva'})
         (self.dir / 'roto.json').write_text('{no es json')
-        with self.assertLogs('claude_lens.conversation.history', 'WARNING'):
+        with self.assertLogs('gnome_ai_lens.conversation.history', 'WARNING'):
             self.assertEqual([c.id for c in self.history.load_all()], [new.id, old.id])
 
     def test_delete_and_clear(self):

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from claude_lens.config import DEFAULT_CONFIG, load_config, save_config
+from gnome_ai_lens.config import DEFAULT_CONFIG, load_config, save_config
 
 
 class ConfigTest(unittest.TestCase):
@@ -30,7 +30,7 @@ class ConfigTest(unittest.TestCase):
     def test_broken_file_falls_back_to_defaults(self):
         self.path.parent.mkdir(parents=True)
         self.path.write_text('{roto')
-        with self.assertLogs('claude_lens.config', 'WARNING'):
+        with self.assertLogs('gnome_ai_lens.config', 'WARNING'):
             self.assertEqual(load_config(self.path), DEFAULT_CONFIG)
 
     def test_save_keeps_only_known_keys(self):

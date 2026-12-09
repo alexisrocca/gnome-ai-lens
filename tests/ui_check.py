@@ -15,20 +15,20 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from claude_lens.app import LensApp
-from claude_lens.conversation import History
-from claude_lens.desktop.capture import SHELL_BUS, SHELL_IFACE, SHELL_PATH
-from claude_lens.rendering.latex_image import renderer_available
-from claude_lens.ui.preferences import PreferencesDialog
-from claude_lens.ui.widgets import AssistantMessage, MathBlock, PermissionCard
+from gnome_ai_lens.app import LensApp
+from gnome_ai_lens.conversation import History
+from gnome_ai_lens.desktop.capture import SHELL_BUS, SHELL_IFACE, SHELL_PATH
+from gnome_ai_lens.rendering.latex_image import renderer_available
+from gnome_ai_lens.ui.preferences import PreferencesDialog
+from gnome_ai_lens.ui.widgets import AssistantMessage, MathBlock, PermissionCard
 
 from gi.repository import Adw, GdkPixbuf, Gio, GLib, Gtk
 
 HERE = Path(__file__).resolve().parent
 MISSING = '00000000-0000-0000-0000-000000000000'
-TMP = Path(tempfile.mkdtemp(prefix='claude-lens-ui-'))
+TMP = Path(tempfile.mkdtemp(prefix='gnome-ai-lens-ui-'))
 SCREENSHOTS = os.environ.get('SCREENSHOTS')
-os.environ['CLAUDE_LENS_CLAUDE'] = str(HERE / 'fake_claude.py')
+os.environ['GNOME_AI_LENS_CLAUDE'] = str(HERE / 'fake_claude.py')
 os.environ['FAKE_CLAUDE_LOG'] = str(TMP / 'argv.log')
 
 SHOT = TMP / 'shot.png'
@@ -297,7 +297,7 @@ def main():
         failures.append(f'hung at {STEPS[0].__name__ if STEPS else "?"}')
         app.quit()
     GLib.timeout_add_seconds(60, give_up)
-    app.run(['claude-lens', '--show'])
+    app.run(['gnome-ai-lens', '--show'])
     print(f'\n{"FAILED: " + ", ".join(failures) if failures else "All OK"}')
     return 1 if failures else 0
 

@@ -5,14 +5,14 @@ import os
 import unittest
 from unittest import mock
 
-from claude_lens.claude import protocol
-from claude_lens.claude.command import build_argv, claude_bin
-from claude_lens.config import DEFAULT_CONFIG
+from gnome_ai_lens.claude import protocol
+from gnome_ai_lens.claude.command import build_argv, claude_bin
+from gnome_ai_lens.config import DEFAULT_CONFIG
 
 
 class CommandTest(unittest.TestCase):
     def test_claude_bin_override(self):
-        with mock.patch.dict(os.environ, {'CLAUDE_LENS_CLAUDE': '/x/claude'}):
+        with mock.patch.dict(os.environ, {'GNOME_AI_LENS_CLAUDE': '/x/claude'}):
             self.assertEqual(claude_bin(), '/x/claude')
 
     def test_argv_always_asks_permission_through_stdio(self):

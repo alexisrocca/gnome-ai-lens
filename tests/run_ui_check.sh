@@ -14,12 +14,12 @@ if [[ -n "${SCREENSHOTS:-}" ]]; then
   export SCREENSHOTS
 fi
 
-if [[ -z "${CLAUDE_LENS_IN_BUS:-}" ]]; then
+if [[ -z "${GNOME_AI_LENS_IN_BUS:-}" ]]; then
   command -v mutter >/dev/null || { echo "mutter is required for the UI test." >&2; exit 1; }
-  CLAUDE_LENS_IN_BUS=1 exec dbus-run-session -- "$0" "$@"
+  GNOME_AI_LENS_IN_BUS=1 exec dbus-run-session -- "$0" "$@"
 fi
 
-display="claude-lens-check-$$"
+display="gnome-ai-lens-check-$$"
 mutter --headless --wayland --no-x11 --virtual-monitor 1000x820 \
        --wayland-display="$display" >/dev/null 2>&1 &
 mutter_pid=$!

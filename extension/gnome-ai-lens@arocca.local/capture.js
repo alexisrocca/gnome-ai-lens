@@ -68,7 +68,7 @@ function windowRect(win) {
 }
 
 function capturePath() {
-    const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'claude-lens']);
+    const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'gnome-ai-lens']);
     GLib.mkdir_with_parents(dir, 0o700);
     const stamp = GLib.DateTime.new_now_local().format('%Y%m%d-%H%M%S');
     return GLib.build_filenamev([dir, `captura-${stamp}-${GLib.random_int_range(0, 1e6)}.png`]);

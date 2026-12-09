@@ -1,7 +1,7 @@
 post_install() {
-  echo "==> Para utilizar Claude Lens, cada usuario debe:"
+  echo "==> Para utilizar GNOME AI Lens, cada usuario debe:"
   echo "      1. tener Claude Code instalado y con la sesión iniciada (claude);"
-  echo "      2. activar la extensión: gnome-extensions enable claude-lens@arocca.local;"
+  echo "      2. activar la extensión: gnome-extensions enable gnome-ai-lens@arocca.local;"
   echo "      3. cerrar sesión y volver a ingresar."
 }
 
