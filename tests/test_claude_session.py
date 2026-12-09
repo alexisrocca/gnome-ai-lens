@@ -15,7 +15,9 @@ FAKE = Path(__file__).with_name('fake_claude.py')
 MISSING = '00000000-0000-0000-0000-000000000000'
 
 
-class SessionTest(unittest.TestCase):
+class SessionCase(unittest.TestCase):
+    """Una ClaudeSession contra el claude falso, con un loop de GLib para esperar eventos."""
+
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.log = Path(self._tmp.name) / 'argv.log'
@@ -66,6 +68,8 @@ class SessionTest(unittest.TestCase):
         return ''.join(e['event']['delta']['text'] for e in self.events
                        if e['type'] == 'stream_event' and e['event']['type'] == 'content_block_delta')
 
+
+class SessionTest(SessionCase):
     def test_turn_streams_text_and_records_session(self):
         result = self.run_turn([{'type': 'text', 'text': 'hola'}])
         self.assertEqual(result['subtype'], 'success')
@@ -119,6 +123,66 @@ class SessionTest(unittest.TestCase):
         os.environ['CLAUDE_LENS_CLAUDE'] = '/no/existe/claude'
         with self.assertRaises(OSError):
             self.session.send([{'type': 'text', 'text': 'hola'}])
+
+
+class IdleTest(SessionCase):
+    """Cierre por inactividad: libera el proceso y el próximo mensaje retoma la sesión."""
+
+    IDLE_MINUTES = 0.005  # 300 ms
+
+    def setUp(self):
+        super().setUp()
+        self.session.config['idle_minutes'] = self.IDLE_MINUTES
+
+    def test_closes_after_idle_without_exit_event(self):
+        self.run_turn([{'type': 'text', 'text': 'hola'}])
+        session_id = self.session.session_id
+        self.assertTrue(self.session.running())
+        self.events.clear()
+        self.run_loop(1500)
+        self.assertFalse(self.session.running(), 'sigue abierto después del tiempo sin uso')
+        self.assertEqual(self.session.session_id, session_id, 'perdió la sesión')
+        self.assertEqual(self.events, [], 'no tiene que avisar nada (ni _exit) al cerrarlo a propósito')
+
+    def test_resumes_with_context_after_idle(self):
+        self.run_turn([{'type': 'text', 'text': 'primero'}])
+        session_id = self.session.session_id
+        self.run_loop(1500)
+        self.assertFalse(self.session.running())
+        result = self.run_turn([{'type': 'text', 'text': 'HISTORIA'}])
+        self.assertEqual(result['subtype'], 'success')
+        argv = self.last_argv()
+        self.assertEqual(argv[argv.index('--resume') + 1], session_id)
+        self.assertEqual(self.text(), 'historia: primero', 'no recuerda la conversación')
+        self.assertEqual(self.session.current_workdir, self._tmp.name, 'retomó en otra carpeta')
+
+    def test_never_closes_during_a_turn_or_pending_permission(self):
+        pending = []
+        self.on_permission = lambda event: (pending.append(event), self.loop.quit())
+        self.session.send([{'type': 'text', 'text': 'PERMISO'}])
+        self.run_loop(10000)
+        self.assertTrue(pending, 'no llegó el pedido de permiso')
+        self.run_loop(1500)  # mucho más que el tiempo sin uso, con el permiso esperando
+        self.assertTrue(self.session.running(), 'se cerró con un permiso sin responder')
+        request = pending[0]
+        self.events.clear()
+        self.session.answer_permission(request['request_id'], True, request['request']['input'])
+        self.run_loop(10000)
+        self.assertEqual(self.events[-1]['type'], 'result')
+        self.assertEqual(self.text(), 'permitido')
+        self.run_loop(1500)
+        self.assertFalse(self.session.running(), 'no se cerró después de terminar el turno')
+
+    def test_prestarted_process_also_closes(self):
+        self.session.ensure_started()
+        self.run_loop(1500)
+        self.assertFalse(self.session.running())
+
+    def test_zero_means_never(self):
+        self.session.config['idle_minutes'] = 0
+        self.run_turn([{'type': 'text', 'text': 'hola'}])
+        self.run_loop(800)
+        self.assertTrue(self.session.running())
 
 
 if __name__ == '__main__':

@@ -37,7 +37,11 @@ class ClaudeSession:
     """Un proceso `claude -p` por conversación. Los eventos llegan a on_event en el hilo de GTK.
 
     Además de los eventos de Claude Code, on_event recibe {'type': '_exit', 'code',
-    'stderr'} cuando el proceso termina.
+    'stderr'} cuando el proceso termina solo (no cuando lo cortamos nosotros).
+
+    Sin uso durante config['idle_minutes'] (0 o None: nunca), el proceso se cierra para
+    no ocupar memoria; el próximo mensaje lo vuelve a abrir con --resume, con el mismo
+    contexto. Nunca se cierra con un turno en curso (incluido un permiso sin responder).
     """
 
     def __init__(self, config, on_event):
@@ -48,6 +52,8 @@ class ClaudeSession:
         self.workdir = None          # carpeta de la conversación retomada
         self.current_workdir = None  # la que usa el proceso actual
         self.generation = 0          # descarta eventos de procesos anteriores
+        self.in_turn = False         # mandamos un mensaje y todavía no llegó el result
+        self._idle_timer = 0
 
     # --- proceso
 
@@ -93,6 +99,7 @@ class ClaudeSession:
                          args=(self.proc, self.generation, stderr_reader, stderr_tail),
                          daemon=True).start()
         self._control({'subtype': 'initialize', 'hooks': None})
+        self._arm_idle()
 
     def reset(self, session_id=None, workdir=None):
         """Cortar el proceso; el próximo mensaje retoma session_id (o empieza otra sesión)."""
@@ -100,7 +107,17 @@ class ClaudeSession:
         self.session_id = session_id
         self.workdir = workdir
 
+    def suspend(self):
+        """Cerrar el proceso sin perder la sesión: el próximo mensaje la retoma con --resume."""
+        session_id = self.session_id
+        workdir = self.current_workdir or self.workdir
+        self.stop()
+        self.session_id = session_id
+        self.workdir = workdir  # las sesiones de Claude Code son por carpeta
+
     def stop(self):
+        self._disarm_idle()
+        self.in_turn = False
         self.generation += 1
         self.session_id = None
         if self.running():
@@ -117,6 +134,8 @@ class ClaudeSession:
     def send(self, content):
         """Mandar un mensaje del usuario (lista de bloques de contenido)."""
         self.ensure_started()
+        self.in_turn = True
+        self._disarm_idle()
         self._write({'type': 'user', 'message': {'role': 'user', 'content': content},
                      'parent_tool_use_id': None, 'session_id': self.session_id or ''})
 
@@ -141,6 +160,24 @@ class ClaudeSession:
             self._control({'subtype': 'interrupt'})
 
     # --- internos
+
+    def _arm_idle(self):
+        self._disarm_idle()
+        minutes = self.config.get('idle_minutes')
+        if minutes and minutes > 0 and self.running() and not self.in_turn:
+            self._idle_timer = GLib.timeout_add(max(1, round(minutes * 60000)), self._on_idle)
+
+    def _disarm_idle(self):
+        if self._idle_timer:
+            GLib.source_remove(self._idle_timer)
+            self._idle_timer = 0
+
+    def _on_idle(self):
+        self._idle_timer = 0
+        if self.running() and not self.in_turn:
+            log.debug('Claude Code sin uso: se cierra (sesión %s)', self.session_id)
+            self.suspend()
+        return GLib.SOURCE_REMOVE
 
     def _control(self, request):
         self._write({'type': 'control_request', 'request_id': str(uuid.uuid4()),
@@ -185,6 +222,12 @@ class ClaudeSession:
             return GLib.SOURCE_REMOVE
         if event.get('type') == 'system' and event.get('subtype') == 'init':
             self.session_id = event.get('session_id') or self.session_id
+        if event.get('type') in ('result', '_exit'):
+            self.in_turn = False
+            if event['type'] == 'result':
+                self._arm_idle()
+            else:
+                self._disarm_idle()
         if event.get('type') != 'control_response':
             self.on_event(event)
         return GLib.SOURCE_REMOVE

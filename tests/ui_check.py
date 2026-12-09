@@ -5,7 +5,8 @@ configuración ni el historial del usuario. Con SCREENSHOTS=<carpeta> guarda cap
 
 Recorre: captura adjunta → respuesta guardada → permiso → conversación nueva →
 reabrir (--resume) → sesión perdida (transcripción) → recargar del disco →
-preferencias → pedido de captura por D-Bus a una extensión simulada.
+preferencias → pedido de captura por D-Bus a una extensión simulada → fórmulas →
+cierre por inactividad y --resume.
 """
 
 import os
@@ -236,11 +237,31 @@ def step_math_theme(app, win):
     check(block._lines.get_first_child() is not app.first_image,
           'se vuelve a dibujar al cambiar entre modo claro y oscuro')
     render(win, f'formula-{"claro" if app.was_dark else "oscuro"}.png')
+    print('Cierre por inactividad')
+    win.config['idle_minutes'] = 0.005  # 300 ms
+    win.send('antes de la pausa')
+
+
+def step_idle(app, win):
+    if win.session.running():
+        return False  # todavía no se cerró
+    check(not items(win, 'error') and not items(win, 'note'), 'se cerró sin mostrar errores ni avisos')
+    check(not win.busy and not win._title.get_subtitle(), 'la ventana sigue lista')
+    app.idle_session = win.conversation.session_id
+    win.send('HISTORIA')
+    return True
+
+
+def step_idle_resumed(app, win):
+    argv = last_argv()
+    check(argv[argv.index('--resume') + 1] == app.idle_session, 'el mensaje siguiente retomó la sesión')
+    check(items(win, 'assistant')[-1]['text'].endswith('antes de la pausa'), 'con el contexto anterior')
 
 
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
          step_reopen_done, step_lost_done, step_wide, step_preferences, step_preferences_done,
-         step_preferences_applied, step_capture_request, step_math, step_math_shot, step_math_theme]
+         step_preferences_applied, step_capture_request, step_math, step_math_shot, step_math_theme,
+         step_idle, step_idle_resumed]
 
 
 def runner(app):

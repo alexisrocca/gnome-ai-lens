@@ -8,7 +8,9 @@ red ni costo:
   empieza con DECÍ: (para probar cómo se muestran respuestas).
 - Si el texto dice PERMISO, pide permiso para un Bash y responde según la decisión.
 - Con --resume <MISSING_SESSION> falla como la real: "No conversation found".
-- FAKE_CLAUDE_LOG=<archivo> registra los argumentos de cada ejecución (una línea JSON).
+- FAKE_CLAUDE_LOG=<archivo> registra los argumentos de cada ejecución (una línea JSON)
+  y guarda los mensajes de cada sesión en <archivo>.sesiones.json, para que --resume
+  recuerde lo anterior como la real: HISTORIA responde los mensajes previos de la sesión.
 """
 
 import json
@@ -23,6 +25,26 @@ if os.environ.get('FAKE_CLAUDE_LOG'):
         log.write(json.dumps(args) + '\n')
 resume = args[args.index('--resume') + 1] if '--resume' in args else None
 session = resume or str(uuid.uuid4())
+
+
+STATE = os.environ.get('FAKE_CLAUDE_LOG', '') and os.environ['FAKE_CLAUDE_LOG'] + '.sesiones.json'
+
+
+def history(add=None):
+    """Los mensajes anteriores de esta sesión; con add, además lo agrega."""
+    if not STATE:
+        return []
+    try:
+        with open(STATE) as file:
+            sessions = json.load(file)
+    except (OSError, ValueError):
+        sessions = {}
+    previous = list(sessions.get(session, []))
+    if add is not None:
+        sessions[session] = previous + [add]
+        with open(STATE, 'w') as file:
+            json.dump(sessions, file)
+    return previous
 
 
 def out(message):
@@ -93,10 +115,13 @@ for line in sys.stdin:
                  {'type': 'tool_result', 'tool_use_id': 'toolu_1', 'is_error': not allowed,
                   'content': 'hecho' if allowed else 'El usuario denegó este permiso.'}]}})
         reply = 'permitido' if allowed else 'denegado'
+    elif text == 'HISTORIA':
+        reply = 'historia: ' + ' | '.join(history())
     elif text.startswith('DECÍ:'):
         reply = text[len('DECÍ:'):]
     else:
         reply = f'eco ({images} imágenes): {text}'
+    history(add=text)
     text_reply(reply)
     out({'type': 'result', 'subtype': 'success', 'is_error': False, 'result': reply,
          'session_id': session})

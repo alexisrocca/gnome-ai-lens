@@ -11,6 +11,9 @@ sobre tu sesión de Claude Code (`claude -p`): no hace falta una API key, usa tu
 Podés juntar varias capturas antes de enviar o arrastrar imágenes a la ventana.
 *Explicar / Traducir / Extraer texto / Resolver* mandan la captura con ese pedido.
 Cerrar la ventana solo la oculta: la app queda en segundo plano y arranca con la sesión.
+Claude Code se precarga para que la primera respuesta no espere, y se cierra solo después
+de 10 minutos sin uso (configurable en Preferencias) para no ocupar memoria; el mensaje
+siguiente lo vuelve a abrir con `--resume`, con el mismo contexto.
 
 | Atajo en la ventana | |
 |---|---|

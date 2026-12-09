@@ -24,6 +24,8 @@ DEFAULT_CONFIG = {
     'mcp': False,
     # Lado máximo, en píxeles, de las capturas que se envían.
     'max_image_side': 2000,
+    # Minutos sin uso antes de cerrar Claude Code (se retoma con --resume); 0 = nunca.
+    'idle_minutes': 10,
 }
 
 

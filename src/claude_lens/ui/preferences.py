@@ -110,6 +110,13 @@ class PreferencesDialog(Adw.PreferencesDialog):
         size.set_value(self._config.get('max_image_side', 2000))
         size.connect('notify::value', lambda row, _p: self._set('max_image_side', int(row.get_value())))
         group.add(size)
+
+        idle = Adw.SpinRow.new_with_range(0, 240, 5)
+        idle.set_title('Cerrar Claude Code sin uso')
+        idle.set_subtitle('Minutos; libera memoria y se retoma con el mismo contexto. 0: nunca.')
+        idle.set_value(self._config.get('idle_minutes') or 0)
+        idle.connect('notify::value', lambda row, _p: self._set_idle(int(row.get_value())))
+        group.add(idle)
         return group
 
     def _tools_group(self):
@@ -167,6 +174,12 @@ class PreferencesDialog(Adw.PreferencesDialog):
             self._config[key] = value
             self._changed = True
             save_config(self._config, self._window.config_path)
+
+    def _set_idle(self, minutes):
+        """No hace falta reiniciar Claude Code: el tiempo nuevo vale desde el próximo turno."""
+        changed = self._changed
+        self._set('idle_minutes', minutes)
+        self._changed = changed
 
     def _set_tools(self, tools, enabled):
         allowed = [t for t in self._config.get('auto_allow') or [] if t not in tools]
