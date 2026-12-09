@@ -5,7 +5,8 @@ touch the user's configuration or history. With SCREENSHOTS=<dir> it saves scree
 
 Covers: attached capture → stored reply → permission → new conversation →
 reopen (--resume) → lost session (transcript) → reload from disk →
-preferences → context, usage limits and effort → capture request over D-Bus to a mock extension → formulas →
+preferences → context, usage limits and effort → capture request over D-Bus →
+window picker to a mock extension → formulas →
 idle timeout and --resume.
 """
 
@@ -68,9 +69,18 @@ def items(win, kind):
 
 
 class FakeShell:
-    """The GNOME Shell extension, test version: counts Capture() calls."""
+    """The GNOME Shell extension, test version: counts Capture() calls and offers two
+    open windows (Firefox, id 42, and a text editor, id 7)."""
 
-    XML = f'<node><interface name="{SHELL_IFACE}"><method name="Capture"/></interface></node>'
+    XML = f"""<node><interface name="{SHELL_IFACE}">
+      <method name="Capture"/>
+      <method name="ListWindows"><arg type="a(tsss)" direction="out"/></method>
+      <method name="CaptureWindow"><arg type="t" direction="in"/>
+        <arg type="s" direction="out"/><arg type="s" direction="out"/></method>
+      <method name="CaptureScreen"><arg type="s" direction="out"/></method>
+    </interface></node>"""
+    WINDOWS = [(42, 'Firefox', 'Error 502 — Mozilla Firefox', 'firefox.desktop'),
+               (7, 'Editor de texto', 'notas.txt', '')]
 
     def __init__(self, bus):
         self.calls = 0
@@ -78,9 +88,18 @@ class FakeShell:
         bus.register_object(SHELL_PATH, info, self._call, None, None)
         Gio.bus_own_name_on_connection(bus, SHELL_BUS, Gio.BusNameOwnerFlags.NONE, None, None)
 
-    def _call(self, _conn, _sender, _path, _iface, _method, _params, invocation):
-        self.calls += 1
-        invocation.return_value(None)
+    def _call(self, _conn, _sender, _path, _iface, method, params, invocation):
+        if method == 'Capture':
+            self.calls += 1
+            invocation.return_value(None)
+        elif method == 'ListWindows':
+            invocation.return_value(GLib.Variant('(a(tsss))', (self.WINDOWS,)))
+        elif method == 'CaptureWindow' and params.unpack()[0] == 42:
+            invocation.return_value(GLib.Variant('(ss)', (str(SHOT), 'Firefox — Error 502')))
+        elif method == 'CaptureScreen':
+            invocation.return_value(GLib.Variant('(s)', (str(SHOT),)))
+        else:
+            invocation.return_dbus_error('org.freedesktop.DBus.Error.Failed', 'la ventana ya no está abierta')
 
 
 # Each step returns True when done; the runner waits until the window is not busy.
@@ -251,6 +270,78 @@ def step_math(app, win):
         check(blocks and all(b.rendered for b in blocks), 'and rendered as images (matplotlib)')
 
 
+def attachments(win):
+    return [(child.path, child.source) for child in win.composer._attachments]
+
+
+def step_picker_open(app, win):
+    print('Window picker')
+    win.window_picker.popup()
+
+
+def step_picker_listed(app, win):
+    rows = win.window_picker.rows
+    if not rows:
+        return False  # the list has not arrived yet
+    check([row.value for row in rows] == ['', '42', '7'],
+          'offers the whole screen and the open windows, most recent first')
+    render(win.window_picker, 'ventanas.png')
+    rows[1].activate()
+    return True
+
+
+def step_picker_window(app, win):
+    if not attachments(win):
+        return False
+    check(attachments(win) == [(str(SHOT), 'Firefox — Error 502')],
+          'the chosen window is attached, with its app and title')
+    check(not win.window_picker.get_visible(), 'the picker closes')
+    win.window_picker.popup()
+    return True
+
+
+def step_picker_screen(app, win):
+    rows = win.window_picker.rows
+    if not rows:
+        return False
+    rows[0].activate()
+    return True
+
+
+def step_picker_screen_done(app, win):
+    if len(attachments(win)) < 2:
+        return False
+    check(attachments(win)[-1][1] == 'Pantalla completa', 'the whole screen can be attached too')
+    win.composer.take()  # leave the composer empty for the next steps
+    win.window_picker.popup()
+    return True
+
+
+def step_picker_failure(app, win):
+    rows = win.window_picker.rows
+    if not rows:
+        return False
+    app.shell.WINDOWS = []
+    win.window_picker.popdown()
+    app.attach_window('99')  # a window that closed in the meantime
+    return True
+
+
+def step_picker_failure_done(app, win):
+    check(not attachments(win), 'a window that no longer exists is not attached')
+    win.window_picker.popup()
+
+
+def step_picker_empty(app, win):
+    rows = win.window_picker.rows
+    if not rows:
+        return False
+    check(len(rows) == 1 and win.window_picker._message.get_visible(),
+          'with no other windows, only the whole screen is offered')
+    win.window_picker.popdown()
+    return True
+
+
 def step_math_shot(app, win):
     blocks = math_blocks(win)
     style = Adw.StyleManager.get_default()
@@ -290,6 +381,8 @@ def step_idle_resumed(app, win):
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
          step_reopen_done, step_lost_done, step_wide, step_preferences, step_preferences_done,
          step_preferences_applied, step_status, step_effort, step_capture_request, step_math,
+         step_picker_open, step_picker_listed, step_picker_window, step_picker_screen,
+         step_picker_screen_done, step_picker_failure, step_picker_failure_done, step_picker_empty,
          step_math_shot, step_math_theme,
          step_idle, step_idle_resumed]
 

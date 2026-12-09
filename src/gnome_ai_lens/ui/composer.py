@@ -17,7 +17,7 @@ class Composer(Gtk.Box):
     PLACEHOLDER = 'Preguntá algo…'
     PLACEHOLDER_SHOT = '¿Qué querés saber de la captura?'
 
-    def __init__(self):
+    def __init__(self, window_picker: Gtk.Popover):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=12,
                          margin_end=12, margin_bottom=4, margin_top=6)
         self.busy = False
@@ -56,12 +56,16 @@ class Composer(Gtk.Box):
         capture = Gtk.Button(icon_name='find-location-symbolic',
                              tooltip_text='Marcar zona de pantalla', action_name='app.capture',
                              valign=Gtk.Align.END, css_classes=['flat', 'circular'])
+        add_window = Gtk.MenuButton(icon_name='focus-windows-symbolic', popover=window_picker,
+                                    tooltip_text='Agregar una ventana o la pantalla como contexto',
+                                    valign=Gtk.Align.END, css_classes=['flat', 'circular'])
         self._send = Gtk.Button(valign=Gtk.Align.END, css_classes=['circular'])
         self._send.connect('clicked',
                            lambda b: self.emit('stop') if self.busy else self.emit('submit', ''))
 
         row = Gtk.Box(spacing=6, css_classes=['composer'])
         row.append(capture)
+        row.append(add_window)
         row.append(input_overlay)
         row.append(self._send)
 

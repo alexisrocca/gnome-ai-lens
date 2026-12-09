@@ -13,6 +13,7 @@ from .composer import Composer
 from .history_panel import HistoryPanel
 from .status_bar import StatusBar
 from .widgets import AssistantMessage, PermissionCard, ToolRow
+from .window_picker import WindowPicker
 
 APP_TITLE = 'GNOME AI Lens'
 
@@ -29,7 +30,10 @@ class LensWindow(Adw.ApplicationWindow):
         self._cards: dict[str, PermissionCard] = {}
 
         self.chat = ChatView()
-        self.composer = Composer()
+        self.window_picker = WindowPicker()
+        self.window_picker.connect('refresh', lambda p: app.list_windows(self._on_windows))
+        self.window_picker.connect('picked', lambda p, value: app.attach_window(value))
+        self.composer = Composer(self.window_picker)
         self.composer.connect('submit', lambda c, prompt: self.send(prompt))
         self.composer.connect('stop', lambda c: self.controller.interrupt())
         self.status_bar = StatusBar()
@@ -71,7 +75,8 @@ class LensWindow(Adw.ApplicationWindow):
                                   GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
         self._split.connect('notify::collapsed',
                             lambda split, _p: split.set_show_sidebar(not split.get_collapsed()))
-        self.set_content(self._split)
+        self._toasts = Adw.ToastOverlay(child=self._split)
+        self.set_content(self._toasts)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 640sp'))
         narrow.add_setter(self._split, 'collapsed', True)
         self.add_breakpoint(narrow)
@@ -100,6 +105,15 @@ class LensWindow(Adw.ApplicationWindow):
 
     def add_attachment(self, path, source=''):
         self.composer.add_attachment(path, source)
+
+    def show_message(self, text):
+        self._toasts.add_toast(Adw.Toast(title=text, timeout=6))
+
+    def _on_windows(self, windows, error):
+        if error:
+            self.window_picker.set_error(error)
+        else:
+            self.window_picker.set_windows(windows)
 
     def toggle_history(self):
         self._split.set_show_sidebar(not self._split.get_show_sidebar())

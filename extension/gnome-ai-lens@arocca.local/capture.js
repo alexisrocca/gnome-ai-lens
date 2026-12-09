@@ -43,7 +43,7 @@ function windowAt(x, y) {
 }
 
 // "Firefox — Error 502": the app and window the capture comes from.
-function describeWindow(win) {
+export function describeWindow(win) {
     if (!win)
         return '';
     const app = Shell.WindowTracker.get_default().get_window_app(win);
@@ -67,7 +67,7 @@ function windowRect(win) {
     };
 }
 
-function capturePath() {
+export function capturePath() {
     const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'gnome-ai-lens']);
     GLib.mkdir_with_parents(dir, 0o700);
     const stamp = GLib.DateTime.new_now_local().format('%Y%m%d-%H%M%S');

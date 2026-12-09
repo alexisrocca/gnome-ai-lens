@@ -15,7 +15,13 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from . import __version__
 from .config import APP_ID, CONFIG_PATH, HISTORY_DIR, load_config
 from .conversation import History
-from .desktop.capture import portal_capture, shell_capture
+from .desktop.capture import (
+    capture_screen,
+    capture_window,
+    list_windows,
+    portal_capture,
+    shell_capture,
+)
 from .ui.preferences import PreferencesDialog
 from .ui.window import LensWindow
 
@@ -125,6 +131,26 @@ class LensApp(Adw.Application):
             return GLib.SOURCE_REMOVE
 
         GLib.timeout_add(200, request)  # let the window finish hiding before capturing
+
+    def list_windows(self, on_done):
+        """The open windows, for the window picker: on_done(windows or None, error)."""
+        list_windows(self.get_dbus_connection(), on_done)
+
+    def attach_window(self, value):
+        """Attach a capture of the window with this id (as text), or of the whole screen ('')."""
+        def done(result, error):
+            if error:
+                self.window.show_message(f'No se pudo capturar: {error}')
+                return
+            path, source = result
+            self.window.add_attachment(path, source)
+            self.window.focus_input()
+
+        bus = self.get_dbus_connection()
+        if value:
+            capture_window(bus, int(value), done)
+        else:
+            capture_screen(bus, done)
 
     def quit_all(self):
         self.window.controller.shutdown()

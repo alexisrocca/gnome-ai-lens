@@ -8,9 +8,9 @@ las tareas que solo pueden ejecutarse dentro del compositor, y una **aplicación
  atajo / panel / D-Bus           gnome-ai-lens --image <png>           stdin/stdout
 ┌──────────────────────┐  spawn  ┌──────────────────────────┐  JSON  ┌──────────────┐
 │ extensión (GJS)      │ ──────▶ │ app (instancia única)    │ ◀────▶ │ claude -p    │
-│ capture · launcher   │ ◀────── │ controller · ui · history│        │ (Claude Code)│
-│ indicator            │  D-Bus  └──────────────────────────┘        └──────────────┘
-└──────────────────────┘ Capture()
+│ capture · windows    │ ◀────── │ controller · ui · history│        │ (Claude Code)│
+│ launcher · indicator │  D-Bus  └──────────────────────────┘        └──────────────┘
+└──────────────────────┘ Capture() · ListWindows() · CaptureWindow() · CaptureScreen()
 ```
 
 ## Aplicación: paquetes y dependencias
@@ -47,16 +47,18 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `rendering/markdown.py` | Conversión de Markdown en bloques (texto, código, fórmula) y markup de Pango. |
 | `rendering/latex_image.py` | Conversión de una fórmula en PNG transparente mediante mathtext (matplotlib es opcional). |
 | `rendering/latex_markup.py` | Conversión de una fórmula en markup de Pango con Unicode (fórmulas en línea y alternativa). |
-| `desktop/capture.py` | Solicitud de capturas a la extensión por D-Bus o, en su defecto, al portal. |
+| `desktop/capture.py` | Solicitud de capturas a la extensión por D-Bus (zona, ventana abierta o pantalla completa) o, en su defecto, al portal. |
 | `desktop/shortcuts.py` | Acceso a los atajos globales, almacenados en el schema de la extensión. |
 | `desktop/images.py` | Lectura y reducción de capturas. |
 | `ui/window.py` | Construcción de la ventana e implementación de `ConversationView`. |
 | `ui/chat_view.py` · `composer.py` · `history_panel.py` · `preferences.py` | Componentes de la ventana. |
+| `ui/window_picker.py` | Lista de ventanas abiertas para adjuntar una como contexto. |
 | `ui/status_bar.py` | Barra inferior: selector de esfuerzo, anillo de contexto y detalle de los límites de uso. |
 | `ui/formatting.py` | Textos de presentación sin GTK (fechas, tokens, porcentajes, niveles de esfuerzo). |
 | `ui/widgets/` | Un widget por archivo: mensajes, fórmulas, herramientas, permisos y adjuntos. |
 
 La extensión sigue el mismo criterio: `capture.js` (selección y captura de la zona),
+`windows.js` (lista de ventanas abiertas y captura de una ventana o de la pantalla),
 `launcher.js` (ejecución de la aplicación con un token de activación), `indicator.js`
 (ícono y menú del panel) y `extension.js`, que únicamente los conecta.
 
@@ -89,6 +91,11 @@ La extensión sigue el mismo criterio: `capture.js` (selección y captura de la 
   (`tests/test_controller.py`); la interfaz se prueba por separado en un mutter headless.
 - **Sesiones perdidas**: si `--resume` falla, la conversación continúa a partir de la
   transcripción guardada.
+- **Capturas sin interacción**: `ListWindows`, `CaptureWindow` y `CaptureScreen` no
+  requieren que el usuario seleccione nada, por lo que la extensión solo responde
+  mientras la ventana de GNOME AI Lens tiene el foco (GNOME Shell restringe de forma
+  similar su propia API de capturas). Las ventanas se capturan con `paint_to_content`,
+  de modo que no importa si otras las cubren.
 - **Consumo de memoria**: el proceso de Claude Code se cierra tras `idle_minutes` sin uso
   y se retoma con `--resume`.
 - **Idiomas**: el código, los comentarios y los mensajes de commit se escriben en inglés;

@@ -28,6 +28,11 @@ no requiere una clave de API: utiliza el plan contratado.
 El ícono del panel ofrece las mismas acciones y la opción de iniciar una conversación nueva.
 
 - Es posible adjuntar varias capturas antes de enviar, o arrastrar imágenes a la ventana.
+- El botón de ventanas, junto al campo de texto, adjunta como contexto cualquier ventana
+  abierta (aunque esté tapada por otras) o **toda la pantalla** tal como se ve, sin el
+  chat. Las ventanas se listan de la más reciente a la más antigua, con su aplicación y
+  su título. Por seguridad, la extensión solo entrega estas capturas mientras la ventana
+  de GNOME AI Lens tiene el foco: ningún otro programa puede obtenerlas en segundo plano.
 - Las acciones rápidas *Explicar*, *Traducir*, *Extraer texto* y *Resolver* envían la
   captura con la consulta correspondiente.
 - Cerrar la ventana solo la oculta: la aplicación permanece en segundo plano y se inicia
@@ -116,7 +121,7 @@ src/gnome_ai_lens/
   rendering/      Markdown y LaTeX
   desktop/        capturas, atajos e imágenes
   ui/             ventana y widgets (GTK 4 + libadwaita)
-extension/        extensión de GNOME Shell: capture.js, launcher.js, indicator.js
+extension/        extensión de GNOME Shell: capture.js, windows.js, launcher.js, indicator.js
 tests/            pruebas unitarias y pruebas headless
 docs/             ARCHITECTURE.md: diseño y responsabilidades de cada módulo
 ```
@@ -141,6 +146,7 @@ Los cambios de cada versión se registran en [CHANGELOG.md](CHANGELOG.md).
 - La selección de zona utiliza `SelectArea` de GNOME Shell, que no es una API pública:
   una versión nueva de GNOME podría modificarla (por ese motivo `shell-version` se limita
   a 49–51).
+- No es posible capturar una ventana minimizada: GNOME Shell no la dibuja.
 - Los permisos utilizan `--permission-prompt-tool stdio`, el protocolo del SDK de agentes
   de Claude Code, que no está documentado como interfaz estable.
 

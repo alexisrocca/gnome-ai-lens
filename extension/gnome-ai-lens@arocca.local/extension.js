@@ -5,12 +5,15 @@
 // receives the capture through `gnome-ai-lens --image`.
 //
 //   capture.js    area selector and capture
+//   windows.js    open windows: list, capture one, capture the whole screen
 //   launcher.js   launches the app with an activation token
 //   indicator.js  panel icon and menu
 //
-// The app can also request a capture over D-Bus (its capture button):
-// local.arocca.GnomeAILensShell.Capture().
+// The app talks to it over D-Bus (local.arocca.GnomeAILensShell): Capture() for its
+// capture button, and ListWindows(), CaptureWindow() and CaptureScreen() for its
+// "add a window" menu.
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
@@ -20,6 +23,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {captureArea} from './capture.js';
 import {LensIndicator} from './indicator.js';
 import {launch} from './launcher.js';
+import {captureScreen, captureWindow, checkCaller, listWindows} from './windows.js';
 
 const BUS_NAME = 'local.arocca.GnomeAILensShell';
 const OBJECT_PATH = '/local/arocca/GnomeAILensShell';
@@ -27,9 +31,31 @@ const DBUS_IFACE = `
 <node>
   <interface name="local.arocca.GnomeAILensShell">
     <method name="Capture"/>
+    <method name="ListWindows">
+      <arg name="windows" type="a(tsss)" direction="out"/>
+    </method>
+    <method name="CaptureWindow">
+      <arg name="id" type="t" direction="in"/>
+      <arg name="path" type="s" direction="out"/>
+      <arg name="source" type="s" direction="out"/>
+    </method>
+    <method name="CaptureScreen">
+      <arg name="path" type="s" direction="out"/>
+    </method>
   </interface>
 </node>`;
 const SHORTCUTS = ['capture-shortcut', 'chat-shortcut'];
+
+// Answer a D-Bus call with what produce() returns, or with its error message.
+// Only while the chat has focus: see windows.js.
+async function reply(invocation, produce) {
+    try {
+        checkCaller();
+        invocation.return_value(await produce());
+    } catch (error) {
+        invocation.return_error_literal(Gio.DBusError, Gio.DBusError.FAILED, error.message);
+    }
+}
 
 export default class GnomeAILensExtension extends Extension {
     enable() {
@@ -51,6 +77,18 @@ export default class GnomeAILensExtension extends Extension {
         this._dbus = Gio.DBusExportedObject.wrapJSObject(DBUS_IFACE, {
             Capture: () => {
                 this.capture();
+            },
+            ListWindowsAsync: (_params, invocation) => {
+                reply(invocation, () => new GLib.Variant('(a(tsss))', [listWindows()]));
+            },
+            CaptureWindowAsync: ([id], invocation) => {
+                reply(invocation, async () => {
+                    const {path, source} = await captureWindow(id);
+                    return new GLib.Variant('(ss)', [path, source]);
+                });
+            },
+            CaptureScreenAsync: (_params, invocation) => {
+                reply(invocation, async () => new GLib.Variant('(s)', [await captureScreen()]));
             },
         });
         this._dbus.export(Gio.DBus.session, OBJECT_PATH);

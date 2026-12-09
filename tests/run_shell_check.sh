@@ -80,6 +80,68 @@ if [[ $call == *"token=yes"* ]]; then
 else
   fail "without an activation token"
 fi
+# Open windows: listed and captured only while the chat (a window with the app's id) has focus.
+export WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland GTK_A11Y=none
+python3 tests/window_client.py org.example.Target "Lens target" 320 200 >/dev/null 2>&1 &
+sleep 2
+windows_call() {
+  python3 - "$@" <<'PY'
+import sys
+from gi.repository import Gio, GLib
+method, *args = sys.argv[1:]
+params = {'CaptureWindow': lambda: GLib.Variant('(t)', (int(args[0]),))}.get(method, lambda: None)()
+try:
+    result = Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+        'local.arocca.GnomeAILensShell', '/local/arocca/GnomeAILensShell',
+        'local.arocca.GnomeAILensShell', method, params, None, Gio.DBusCallFlags.NONE, 5000).unpack()
+except GLib.Error as error:
+    print('ERROR', Gio.DBusError.strip_remote_error(error) or error.message)
+    sys.exit()
+if method == 'ListWindows':
+    for wid, app, title, app_id in result[0]:
+        print(wid, title, sep='\t')
+else:
+    print(*result, sep='\t')
+PY
+}
+listed=$(windows_call ListWindows)
+if [[ $listed == ERROR* ]]; then
+  pass "refuses to list windows when the chat does not have focus"
+else
+  fail "listed windows without the chat having focus: $listed"
+fi
+python3 tests/window_client.py local.arocca.GnomeAILens "GNOME AI Lens" 400 300 >/dev/null 2>&1 &
+sleep 2
+listed=$(windows_call ListWindows)
+target=$(awk -F '\t' '$2 == "Lens target" {print $1}' <<< "$listed")
+if [[ -n $target && $listed != *"GNOME AI Lens"* ]]; then
+  pass "lists the open windows, without the chat itself"
+else
+  fail "unexpected window list: $listed"
+fi
+shot=$(windows_call CaptureWindow "${target:-0}")
+if [[ $shot == ERROR* || -z $shot ]]; then
+  fail "CaptureWindow failed: $shot"
+else
+  size=$(python3 -c "
+import sys, gi; gi.require_version('GdkPixbuf', '2.0'); from gi.repository import GdkPixbuf
+p = GdkPixbuf.Pixbuf.new_from_file(sys.argv[1]); print(p.get_width(), p.get_height())" "${shot%%$'\t'*}")
+  if [[ $size == "320 200" && $shot == *"Lens target"* ]]; then
+    pass "captures a covered window, cropped to its frame (320×200), with its source"
+  else
+    fail "CaptureWindow returned $shot ($size)"
+  fi
+fi
+screen=$(windows_call CaptureScreen)
+if [[ -f $screen ]] && python3 -c "
+import sys, gi; gi.require_version('GdkPixbuf', '2.0'); from gi.repository import GdkPixbuf
+p = GdkPixbuf.Pixbuf.new_from_file(sys.argv[1]); sys.exit((p.get_width(), p.get_height()) != (1280, 800))" "$screen"; then
+  pass "captures the whole screen (1280×800)"
+else
+  fail "CaptureScreen returned $screen"
+fi
+kill %1 %2 2>/dev/null || true
+
 if grep -qiE "JS ERROR|gnome-ai-lens@arocca.local.*(error|warning)|Gjs-WARNING" "$root/shell.log"; then
   fail "errors in the GNOME Shell log:"; grep -iE "JS ERROR|Gjs-WARNING" "$root/shell.log" | head
 else
