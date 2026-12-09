@@ -7,7 +7,7 @@ from ..history import when
 
 class HistoryRow(Gtk.ListBoxRow):
     def __init__(self, conversation, on_delete):
-        super().__init__()
+        super().__init__(css_classes=['history-row'])
         self.conversation = conversation
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
         self._title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
@@ -15,7 +15,7 @@ class HistoryRow(Gtk.ListBoxRow):
         texts.append(self._title)
         texts.append(self._when)
         delete = Gtk.Button(icon_name='user-trash-symbolic', tooltip_text='Borrar',
-                            valign=Gtk.Align.CENTER, css_classes=['flat', 'circular'])
+                            valign=Gtk.Align.CENTER, css_classes=['flat', 'circular', 'reveal'])
         delete.connect('clicked', lambda b: on_delete(self.conversation))
         box = Gtk.Box(spacing=6, margin_top=4, margin_bottom=4, margin_start=4)
         box.append(texts)

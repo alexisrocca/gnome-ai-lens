@@ -47,12 +47,12 @@ class LensWindow(Adw.ApplicationWindow):
 
     def _build(self):
         header = Adw.HeaderBar()
-        self._title = Adw.WindowTitle(title='Claude Lens', subtitle='Listo')
+        self._title = Adw.WindowTitle(title='Claude Lens')
         header.set_title_widget(self._title)
         sidebar_button = Gtk.ToggleButton(icon_name='sidebar-show-symbolic',
                                           tooltip_text='Historial (F9)')
         header.pack_start(sidebar_button)
-        header.pack_start(Gtk.Button(icon_name='tab-new-symbolic', action_name='app.new',
+        header.pack_start(Gtk.Button(icon_name='list-add-symbolic', action_name='app.new',
                                      tooltip_text='Nueva conversación (Ctrl+N)'))
         menu = Gio.Menu()
         menu.append('Nueva conversación', 'app.new')
@@ -61,8 +61,6 @@ class LensWindow(Adw.ApplicationWindow):
         menu.append('Salir', 'app.quit')
         header.pack_end(Gtk.MenuButton(icon_name='open-menu-symbolic', menu_model=menu,
                                        tooltip_text='Menú'))
-        self._spinner = Adw.Spinner(visible=False)
-        header.pack_end(self._spinner)
 
         view = Adw.ToolbarView(content=self.chat)
         view.add_top_bar(header)
@@ -136,7 +134,7 @@ class LensWindow(Adw.ApplicationWindow):
     def interrupt(self):
         self._interrupted = True
         self.session.interrupt()
-        self._title.set_subtitle('Deteniendo…')
+        self._status('Deteniendo…')
 
     def new_conversation(self):
         self._clear()
@@ -202,13 +200,20 @@ class LensWindow(Adw.ApplicationWindow):
         self.history_panel.touch(self.conversation)
         self._title.set_title(self.conversation.title or 'Claude Lens')
 
-    def _set_busy(self, busy, status='Listo'):
+    def _set_busy(self, busy, status=None):
         self.busy = busy
-        self._title.set_subtitle(status)
-        self._spinner.set_visible(busy)
         self.composer.set_busy(busy)
         if not busy:
             self._interrupted = False
+        self._status(status)
+
+    def _status(self, text):
+        """Qué está haciendo Claude: en el subtítulo y, si no hay otra señal en pantalla
+        (texto llegando o un permiso esperando), también al final del chat."""
+        self._title.set_subtitle(text or '')
+        quiet = (self.busy and self._current is None and not self._cards
+                 and not any(row.running for row, _ in self._tools.values()))
+        self.chat.set_status(text if quiet else None)
 
     def _finish_text(self):
         if self._current:
@@ -257,16 +262,18 @@ class LensWindow(Adw.ApplicationWindow):
             if block.get('type') == 'text':
                 self._current = AssistantMessage()
                 self.chat.add(self._current)
-                self._title.set_subtitle('Escribiendo…')
+                self._status('Escribiendo…')
             elif block.get('type') == 'tool_use':
                 self._finish_text()
-                self._title.set_subtitle(f"Preparando {block.get('name', '')}…")
+                self._status(f"Preparando {block.get('name', '')}…")
         elif etype == 'content_block_delta':
             delta = ev.get('delta', {})
             if delta.get('type') == 'text_delta' and self._current:
                 self._current.append_text(delta.get('text', ''))
         elif etype == 'content_block_stop':
             self._finish_text()
+            if self.busy:
+                self._status('Pensando…')
 
     def _on_assistant(self, event):
         for block in event['message'].get('content', []):
@@ -278,7 +285,7 @@ class LensWindow(Adw.ApplicationWindow):
                 row = ToolRow(block['name'], data)
                 self._tools[block['id']] = (row, item)
                 self.chat.add(row)
-                self._title.set_subtitle(f"Usando {block['name']}…")
+                self._status(f"Usando {block['name']}…")
 
     def _on_tool_results(self, event):
         content = event.get('message', {}).get('content')
@@ -290,7 +297,7 @@ class LensWindow(Adw.ApplicationWindow):
                 item.update(output=clip(output), error=bool(block.get('is_error')))
                 self.conversation.save()
         if self.busy:
-            self._title.set_subtitle('Pensando…')
+            self._status('Pensando…')
 
     def _on_control(self, event):
         request = event.get('request', {})
@@ -305,7 +312,7 @@ class LensWindow(Adw.ApplicationWindow):
         def answered(card, allow, rules):
             self._cards.pop(request_id, None)
             self.session.answer_permission(request_id, allow, request.get('input') or {}, rules)
-            self._title.set_subtitle('Pensando…' if allow else 'Continuando…')
+            self._status('Pensando…' if allow else 'Continuando…')
 
         def closed(verdict):
             item['verdict'] = verdict
@@ -315,7 +322,7 @@ class LensWindow(Adw.ApplicationWindow):
         self._cards[request_id] = card
         self.chat.follow()
         self.chat.add(card)
-        self._title.set_subtitle('Esperando tu permiso')
+        self._status('Esperando tu permiso')
         self.get_application().notify_if_hidden(
             'Claude necesita permiso',
             f"Quiere usar {request.get('display_name') or request.get('tool_name')}.")

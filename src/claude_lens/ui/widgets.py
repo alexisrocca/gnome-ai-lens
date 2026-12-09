@@ -79,7 +79,7 @@ class MathBlock(Gtk.Overlay):
                                           propagate_natural_height=True, child=self._lines))
         copy = Gtk.Button(icon_name='edit-copy-symbolic', tooltip_text='Copiar LaTeX',
                           halign=Gtk.Align.END, valign=Gtk.Align.START,
-                          css_classes=['flat', 'circular'])
+                          css_classes=['flat', 'circular', 'reveal'])
         copy.connect('clicked', lambda b: copy_to_clipboard(b, latex))
         self.add_overlay(copy)
         self._theme_handler = 0
@@ -149,10 +149,13 @@ class UserMessage(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                          halign=Gtk.Align.END, margin_start=48, css_classes=['user-bubble'])
         for path, source in shots:
-            button = Gtk.Button(child=thumbnail(path, 280, 160), tooltip_text=source or str(path),
+            button = Gtk.Button(child=thumbnail(path, 280, 160), tooltip_text='Abrir la captura',
                                 css_classes=['flat', 'thumb-button'])
             button.connect('clicked', lambda b, p=path: open_file(b, p))
             self.append(button)
+            if source:
+                self.append(Gtk.Label(label=source, xalign=0, ellipsize=Pango.EllipsizeMode.END,
+                                      max_width_chars=40, css_classes=['caption', 'dim-label']))
         if text:
             self.append(markup_label(GLib.markup_escape_text(text)))
 
@@ -161,7 +164,8 @@ class AssistantMessage(Gtk.Box):
     """Respuesta de Claude en Markdown. Mientras llega, se redibuja cada 60 ms como mucho."""
 
     def __init__(self, text=''):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4,
+                         css_classes=['assistant-message'])
         self.text = text
         self._pending = 0
         self._content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -190,10 +194,23 @@ class AssistantMessage(Gtk.Box):
             GLib.source_remove(self._pending)
         self._render()
         if self.text.strip():
-            copy = Gtk.Button(icon_name='edit-copy-symbolic', tooltip_text='Copiar respuesta',
-                              halign=Gtk.Align.START, css_classes=['flat', 'dim-label'])
-            copy.connect('clicked', lambda b: copy_to_clipboard(b, self.text))
+            copy = Gtk.Button(child=Adw.ButtonContent(icon_name='edit-copy-symbolic', label='Copiar'),
+                              tooltip_text='Copiar la respuesta en Markdown', halign=Gtk.Align.START,
+                              css_classes=['flat', 'message-action'])
+            copy.connect('clicked', lambda b: self._copied(b))
             self.append(copy)
+
+    def _copied(self, button):
+        copy_to_clipboard(button, self.text)
+        content = button.get_child()
+        content.set_icon_name('object-select-symbolic')
+        content.set_label('Copiado')
+
+        def restore():
+            content.set_icon_name('edit-copy-symbolic')
+            content.set_label('Copiar')
+            return GLib.SOURCE_REMOVE
+        GLib.timeout_add(1500, restore)
 
 
 class ToolRow(Gtk.Expander):
@@ -209,12 +226,14 @@ class ToolRow(Gtk.Expander):
                                 xalign=0, hexpand=True, css_classes=['monospace', 'dim-label']))
         super().__init__(label_widget=header, css_classes=['tool-row'])
         self._state = spinner
+        self.running = True
         self._output = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.CHAR,
                                  selectable=True, focusable=False,
                                  css_classes=['monospace', 'dim-label', 'tool-output'])
         self.set_child(self._output)
 
     def done(self, output, error):
+        self.running = False
         icon = Gtk.Image(icon_name='dialog-error-symbolic' if error else 'object-select-symbolic',
                          css_classes=['error' if error else 'success'])
         box = self._state.get_parent()
@@ -284,15 +303,19 @@ class PermissionCard(Gtk.Box):
 
 
 class Attachment(Gtk.Box):
-    """Captura adjunta, todavía sin enviar."""
+    """Captura adjunta, todavía sin enviar: miniatura, de dónde es y un botón para quitarla."""
 
     def __init__(self, path, source, on_remove):
-        super().__init__()
+        super().__init__(spacing=8, css_classes=['attachment'])
         self.path, self.source = path, source
-        overlay = Gtk.Overlay(child=thumbnail(path, 120, 64), tooltip_text=source or path)
+        self.append(thumbnail(path, 72, 48))
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        texts.append(Gtk.Label(label='Captura', xalign=0, css_classes=['caption-heading']))
+        texts.append(Gtk.Label(label=source or os.path.basename(path), xalign=0,
+                               ellipsize=Pango.EllipsizeMode.END, max_width_chars=22,
+                               css_classes=['caption', 'dim-label']))
+        self.append(texts)
         remove = Gtk.Button(icon_name='window-close-symbolic', tooltip_text='Quitar',
-                            halign=Gtk.Align.END, valign=Gtk.Align.START,
-                            css_classes=['circular', 'osd'])
+                            valign=Gtk.Align.CENTER, css_classes=['flat', 'circular'])
         remove.connect('clicked', lambda b: on_remove(self))
-        overlay.add_overlay(remove)
-        self.append(overlay)
+        self.append(remove)

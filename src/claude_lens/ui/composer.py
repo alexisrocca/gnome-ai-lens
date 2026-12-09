@@ -14,6 +14,9 @@ class Composer(Gtk.Box):
         'stop': (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
+    PLACEHOLDER = 'Preguntá algo…'
+    PLACEHOLDER_SHOT = '¿Qué querés saber de la captura?'
+
     def __init__(self):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=12,
                          margin_end=12, margin_bottom=12, margin_top=6)
@@ -37,7 +40,7 @@ class Composer(Gtk.Box):
         keys = Gtk.EventControllerKey()
         keys.connect('key-pressed', self._on_key)
         self._input.add_controller(keys)
-        placeholder = Gtk.Label(label='Preguntá algo…', xalign=0, can_target=False,
+        self._placeholder = placeholder = Gtk.Label(label=self.PLACEHOLDER, xalign=0, can_target=False,
                                 valign=Gtk.Align.START, margin_top=6, margin_start=4,
                                 css_classes=['dim-label'])
         self._input.get_buffer().connect(
@@ -103,6 +106,7 @@ class Composer(Gtk.Box):
         has = self._attachments.get_first_child() is not None
         self._attach_scroller.set_visible(has)
         self._quick_scroller.set_visible(has)
+        self._placeholder.set_label(self.PLACEHOLDER_SHOT if has else self.PLACEHOLDER)
 
     def _on_key(self, _controller, keyval, _keycode, state):
         if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not state & Gdk.ModifierType.SHIFT_MASK:

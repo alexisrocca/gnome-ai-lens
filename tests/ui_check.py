@@ -90,7 +90,10 @@ def step_capture(app, win):
 
 def step_send(app, win):
     render(win, 'adjunto.png')
+    check(win.composer._placeholder.get_label() == win.composer.PLACEHOLDER_SHOT,
+          'con una captura adjunta, la redacción pregunta por la captura')
     win.send('¿Qué es esto?')
+    check(win.chat._thinking.get_visible(), 'mientras espera, el chat muestra «Pensando…»')
 
 
 def step_capture_done(app, win):
@@ -101,6 +104,8 @@ def step_capture_done(app, win):
     check((conv.media_dir / user['images'][0]['file']).exists(), 'la captura quedó guardada en el historial')
     check(conv.title == '¿Qué es esto?' and conv.session_id, 'título y sesión de Claude Code guardados')
     check(len(win.history_panel) == 1, 'aparece en el panel de historial')
+    check(not win.chat._thinking.get_visible() and not win._title.get_subtitle(),
+          'al terminar no queda ningún indicador')
     win.send('PERMISO')
 
 
