@@ -1,6 +1,6 @@
 # Maintainer: Alexis Rocca <https://github.com/alexisrocca>
 pkgname=gnome-ai-lens
-pkgver=0.4.0
+pkgver=0.5.0
 pkgrel=1
 pkgdesc="Select an area of the screen in GNOME and ask Claude about it (uses Claude Code)"
 arch=('any')

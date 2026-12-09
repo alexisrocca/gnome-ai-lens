@@ -1,12 +1,14 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.5.0
 
 - Nuevo nombre: **GNOME AI Lens** (antes Claude Lens). Cambian el comando
   (`gnome-ai-lens`), el identificador de la aplicación (`local.arocca.GnomeAILens`) y el de
   la extensión (`gnome-ai-lens@arocca.local`). `install.sh` traslada la configuración, el
   historial y los atajos de la instalación anterior y la elimina.
 - Nuevo ícono de la aplicación.
+- Botón para adjuntar como contexto cualquier ventana abierta, aunque esté cubierta por
+  otras, o toda la pantalla sin el chat. Solo funciona mientras el chat tiene el foco.
 - Barra de estado bajo el campo de texto: selector de esfuerzo (se aplica sin reiniciar
   Claude Code y se conserva en la configuración), uso de la ventana de contexto y límites
   de uso del plan (sesión de 5 horas y semana) con su horario de renovación.
