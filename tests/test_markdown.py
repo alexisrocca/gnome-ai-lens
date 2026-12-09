@@ -62,5 +62,47 @@ class BlocksTest(unittest.TestCase):
         self.assertEqual(markdown_blocks(''), [])
 
 
+class MathBlocksTest(unittest.TestCase):
+    def test_display_math_on_its_own_line(self):
+        text = 'Es:\n$$v = \\frac{x}{t}$$\ndonde $x$ es la posición.'
+        self.assertEqual(markdown_blocks(text), [
+            ('text', 'Es:'), ('math', 'v = \\frac{x}{t}'), ('text', 'donde $x$ es la posición.')])
+
+    def test_multiline_brackets_and_environments(self):
+        self.assertEqual(markdown_blocks('$$\na = b\n$$'), [('math', 'a = b')])
+        self.assertEqual(markdown_blocks('\\[ E = mc^2 \\]'), [('math', 'E = mc^2')])
+        env = '\\begin{aligned}\na &= b\n\\end{aligned}'
+        self.assertEqual(markdown_blocks(env + '\nfin'), [('math', env), ('text', 'fin')])
+
+    def test_text_after_closing(self):
+        self.assertEqual(markdown_blocks('$$x$$.'), [('math', 'x'), ('text', '.')])
+
+    def test_unclosed_while_streaming_is_code(self):
+        self.assertEqual(markdown_blocks('hola\n$$\\frac{a}'),
+                         [('text', 'hola'), ('code', '$$\\frac{a}')])
+
+    def test_not_inside_code(self):
+        self.assertEqual(markdown_blocks('```\n$$x$$\n```'), [('code', '$$x$$')])
+
+
+class InlineMathTest(unittest.TestCase):
+    def test_dollars_and_parens(self):
+        self.assertEqual(inline_markup('donde $x_f$ final'), 'donde <i>x</i><sub><i>f</i></sub> final')
+        self.assertEqual(inline_markup('y \\(\\alpha\\) acá'), 'y α acá')
+        self.assertEqual(inline_markup('en $$a^2$$ ok'), 'en <i>a</i><sup>2</sup> ok')
+
+    def test_prices_are_not_math(self):
+        for text in ('cuesta $5 y $10', 'US$5 o US$6', 'de $ 5 a $ 10'):
+            self.assertEqual(inline_markup(text), text)
+
+    def test_code_wins_over_math(self):
+        self.assertEqual(inline_markup('`$x$`'), '<tt>$x$</tt>')
+
+    def test_math_with_markdown_characters(self):
+        markup = inline_markup('**ojo**: $a*b*c$')
+        self.assertTrue(markup.startswith('<b>ojo</b>: '))
+        assert_valid_markup(self, markup)
+
+
 if __name__ == '__main__':
     unittest.main()

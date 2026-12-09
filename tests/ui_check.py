@@ -18,8 +18,9 @@ from claude_lens.app import LensApp  # noqa: I001 (fija versiones de gi)
 from claude_lens.capture import SHELL_BUS, SHELL_IFACE, SHELL_PATH
 from claude_lens.history import History
 from claude_lens.ui.preferences import PreferencesDialog
-from claude_lens.ui.widgets import PermissionCard
-from gi.repository import Gio, GdkPixbuf, GLib, Gtk
+from claude_lens.latex import renderer_available
+from claude_lens.ui.widgets import AssistantMessage, MathBlock, PermissionCard
+from gi.repository import Adw, Gio, GdkPixbuf, GLib, Gtk
 
 HERE = Path(__file__).resolve().parent
 MISSING = '00000000-0000-0000-0000-000000000000'
@@ -192,12 +193,49 @@ def step_capture_request(app, win):
         return False
     check(not win.get_visible(), 'la ventana se ocultó para capturar')
     check(app.shell.calls == 1, 'le pidió la captura a la extensión por D-Bus')
+    print('Fórmulas LaTeX')
+    app.present()
+    win.new_conversation()
+    win.set_default_size(500, 720)
+    win.send('DECÍ:La velocidad media es:\n'
+             '$$v_{med} = \\frac{\\Delta x}{\\Delta t} = \\frac{x_f - x_i}{t_f - t_i}$$\n'
+             'donde $x_f$ y $x_i$ son las posiciones final e inicial. Por ejemplo:\n'
+             '$$v_{med} = \\frac{1000\\ \\text{m}}{5.90\\ \\text{s}} \\approx 169\\ \\text{m/s}$$')
     return True
+
+
+def math_blocks(win):
+    return [block for message in win.chat.children() if isinstance(message, AssistantMessage)
+            for block in message._content if isinstance(block, MathBlock)]
+
+
+def step_math(app, win):
+    blocks = math_blocks(win)
+    check(len(blocks) == 2, 'las fórmulas en bloque se muestran aparte')
+    if renderer_available():
+        check(blocks and all(b.rendered for b in blocks), 'y se dibujan como imagen (matplotlib)')
+
+
+def step_math_shot(app, win):
+    blocks = math_blocks(win)
+    style = Adw.StyleManager.get_default()
+    app.was_dark = style.get_dark()
+    render(win, f'formula-{"oscuro" if app.was_dark else "claro"}.png')
+    app.first_image = blocks[0]._lines.get_first_child() if blocks else None
+    # Pasar al tema contrario del que haya (el headless toma la preferencia del sistema).
+    style.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT if app.was_dark else Adw.ColorScheme.FORCE_DARK)
+
+
+def step_math_theme(app, win):
+    block = math_blocks(win)[0]
+    check(block._lines.get_first_child() is not app.first_image,
+          'se vuelve a dibujar al cambiar entre modo claro y oscuro')
+    render(win, f'formula-{"claro" if app.was_dark else "oscuro"}.png')
 
 
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
          step_reopen_done, step_lost_done, step_wide, step_preferences, step_preferences_done,
-         step_preferences_applied, step_capture_request]
+         step_preferences_applied, step_capture_request, step_math, step_math_shot, step_math_theme]
 
 
 def runner(app):

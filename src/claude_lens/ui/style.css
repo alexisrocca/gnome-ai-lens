@@ -13,6 +13,14 @@
   padding: 8px 40px 8px 10px;
 }
 
+.math-block {
+  padding: 4px 36px;
+}
+
+.math-text {
+  font-size: 1.15em;
+}
+
 .thumb {
   border-radius: 8px;
 }

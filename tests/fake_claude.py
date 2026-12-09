@@ -4,7 +4,8 @@
 Reproduce lo que hace Claude Code real en las partes que usa Claude Lens, sin
 red ni costo:
 
-- Responde "eco (N imágenes): <texto>" a cada mensaje.
+- Responde "eco (N imágenes): <texto>" a cada mensaje, o el texto tal cual si
+  empieza con DECÍ: (para probar cómo se muestran respuestas).
 - Si el texto dice PERMISO, pide permiso para un Bash y responde según la decisión.
 - Con --resume <MISSING_SESSION> falla como la real: "No conversation found".
 - FAKE_CLAUDE_LOG=<archivo> registra los argumentos de cada ejecución (una línea JSON).
@@ -92,6 +93,8 @@ for line in sys.stdin:
                  {'type': 'tool_result', 'tool_use_id': 'toolu_1', 'is_error': not allowed,
                   'content': 'hecho' if allowed else 'El usuario denegó este permiso.'}]}})
         reply = 'permitido' if allowed else 'denegado'
+    elif text.startswith('DECÍ:'):
+        reply = text[len('DECÍ:'):]
     else:
         reply = f'eco ({images} imágenes): {text}'
     text_reply(reply)

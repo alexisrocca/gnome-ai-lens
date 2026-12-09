@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Dependencias
         run: |
-          pacman -Syu --noconfirm --needed git make python-gobject gtk4 libadwaita \
+          pacman -Syu --noconfirm --needed git make python-gobject gtk4 libadwaita python-matplotlib \
             glib2 nodejs ruff shellcheck desktop-file-utils
 
       - uses: actions/checkout@v4

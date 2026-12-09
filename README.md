@@ -20,6 +20,14 @@ Cerrar la ventana solo la oculta: la app queda en segundo plano y arranca con la
 | Ctrl+Shift+A | marcar zona |
 | Esc | ocultar |
 
+## Fórmulas
+
+Las fórmulas LaTeX en su propia línea (`$$…$$`, `\[…\]`, `\begin{aligned}…`) se
+dibujan como en LaTeX, con el color del tema, si está `python-matplotlib`
+(usa su mathtext: no hace falta TeX). Dentro del texto (`$…$`, `\(…\)`) se muestran
+como texto con subíndices y símbolos: *x*<sub>f</sub>, Δ*t*, √2. El botón de cada
+fórmula copia su LaTeX.
+
 ## Qué puede hacer Claude
 
 Lee archivos, busca en la web y ejecuta comandos. Lo que modifica algo (comandos,
@@ -40,7 +48,7 @@ sigue en una nueva con la transcripción guardada, solo texto.
 ## Instalar
 
 Requisitos: GNOME 49–51, Claude Code instalado y logueado, `python-gobject`, `gtk4`
-y `libadwaita`.
+y `libadwaita`. Opcional: `python-matplotlib`, para dibujar las fórmulas LaTeX.
 
 ```sh
 ./install.sh               # en tu usuario (~/.local), sin sudo
@@ -69,7 +77,7 @@ src/claude_lens/      la app (Python, GTK 4 + libadwaita)
   claude.py           el proceso `claude -p` y su protocolo stream-json
   history.py          conversaciones en disco
   config.py           rutas y config.json · prompts.py textos para Claude
-  markdown.py tools.py images.py capture.py shortcuts.py
+  markdown.py latex.py tools.py images.py capture.py shortcuts.py
   ui/                 window, chat_view, composer, history_panel, preferences, widgets
 extension/            extensión de GNOME Shell (GJS): atajos, panel y captura
 tests/                unittest + pruebas headless

@@ -59,6 +59,12 @@ from gi.repository import Adw, Gtk  # noqa: F401
 PY
   ok "GTK 4 y libadwaita"
 
+  if python3 -c 'import matplotlib.mathtext' 2>/dev/null; then
+    ok "matplotlib (fórmulas LaTeX dibujadas)"
+  else
+    warn "Sin matplotlib las fórmulas LaTeX se muestran como texto: sudo pacman -S python-matplotlib"
+  fi
+
   if command -v claude >/dev/null || [[ -x "$HOME/.local/bin/claude" ]]; then
     ok "Claude Code"
   else

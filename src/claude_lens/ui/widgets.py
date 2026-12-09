@@ -1,10 +1,12 @@
 """Piezas del chat: burbujas, bloques de código, herramientas, permisos y adjuntos."""
 
+import math
 import os
 import re
 
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Graphene, Gtk, Pango
 
+from ..latex import render_png, split_lines, to_markup
 from ..markdown import markdown_blocks, text_markup
 from ..tools import tool_detail
 
@@ -45,6 +47,84 @@ def code_block(text):
     overlay = Gtk.Overlay(child=scroller, css_classes=['code-block'])
     overlay.add_overlay(copy)
     return overlay
+
+
+class MathImage(Gtk.Widget):
+    """Un PNG dibujado a la escala de la pantalla: mide píxeles / escala, así se ve nítido."""
+
+    def __init__(self, png, width, height, scale):
+        super().__init__(halign=Gtk.Align.CENTER)
+        self._texture = Gdk.Texture.new_from_bytes(GLib.Bytes.new(png))
+        self._size = (math.ceil(width / scale), math.ceil(height / scale))
+
+    def do_measure(self, orientation, _for_size):
+        size = self._size[0 if orientation == Gtk.Orientation.HORIZONTAL else 1]
+        return size, size, -1, -1
+
+    def do_snapshot(self, snapshot):
+        snapshot.append_texture(self._texture, Graphene.Rect().init(0, 0, *self._size))
+
+
+class MathBlock(Gtk.Overlay):
+    """Fórmula LaTeX en bloque, dibujada con el color del texto; se vuelve a dibujar si
+    cambia el tema o la escala. Si no se puede dibujar, se muestra como texto."""
+
+    def __init__(self, latex):
+        super().__init__(css_classes=['math-block'], tooltip_text=latex)
+        self.latex = latex
+        self._lines = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                              halign=Gtk.Align.CENTER)
+        self.set_child(Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER,
+                                          hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
+                                          propagate_natural_height=True, child=self._lines))
+        copy = Gtk.Button(icon_name='edit-copy-symbolic', tooltip_text='Copiar LaTeX',
+                          halign=Gtk.Align.END, valign=Gtk.Align.START,
+                          css_classes=['flat', 'circular'])
+        copy.connect('clicked', lambda b: copy_to_clipboard(b, latex))
+        self.add_overlay(copy)
+        self._theme_handler = 0
+        self.connect('realize', self._on_realize)
+        self.connect('unrealize', self._on_unrealize)
+        self.connect('notify::scale-factor', lambda *a: self.get_realized() and self._render())
+
+    @property
+    def rendered(self):
+        """True si se dibujó como imagen (False: como texto)."""
+        child = self._lines.get_first_child()
+        return isinstance(child, MathImage)
+
+    def _on_realize(self, _widget):
+        style = Adw.StyleManager.get_default()
+        # En idle: cuando llega la señal, los colores del tema todavía no se recalcularon.
+        self._theme_handler = style.connect('notify::dark', lambda *a: GLib.idle_add(self._render))
+        self._render()
+
+    def _on_unrealize(self, _widget):
+        if self._theme_handler:
+            Adw.StyleManager.get_default().disconnect(self._theme_handler)
+            self._theme_handler = 0
+
+    def _render(self):
+        while child := self._lines.get_first_child():
+            self._lines.remove(child)
+        rgba = self.get_color()
+        color = '#{:02x}{:02x}{:02x}'.format(*(round(c * 255) for c in (rgba.red, rgba.green, rgba.blue)))
+        scale = self.get_scale_factor()
+        images = []
+        for line in split_lines(self.latex):
+            rendered = render_png(line, color, scale)
+            if rendered is None:
+                images = None
+                break
+            images.append(MathImage(*rendered, scale))
+        if images:
+            for image in images:
+                self._lines.append(image)
+        else:
+            label = markup_label(to_markup(self.latex, display=True), 'math-text')
+            label.set_justify(Gtk.Justification.CENTER)
+            self._lines.append(label)
+        return GLib.SOURCE_REMOVE
 
 
 def thumbnail(path, width, height):
@@ -97,8 +177,12 @@ class AssistantMessage(Gtk.Box):
         while child := self._content.get_first_child():
             self._content.remove(child)
         for kind, body in markdown_blocks(self.text):
-            self._content.append(code_block(body) if kind == 'code'
-                                 else markup_label(text_markup(body)))
+            if kind == 'code':
+                self._content.append(code_block(body))
+            elif kind == 'math':
+                self._content.append(MathBlock(body))
+            else:
+                self._content.append(markup_label(text_markup(body)))
         return GLib.SOURCE_REMOVE
 
     def finish(self):
