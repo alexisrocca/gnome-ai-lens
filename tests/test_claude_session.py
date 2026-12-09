@@ -1,4 +1,4 @@
-"""ClaudeSession contra tests/fake_claude.py: protocolo, permisos, --resume y errores."""
+"""ClaudeSession against tests/fake_claude.py: protocol, permissions, --resume and errors."""
 
 import json
 import os
@@ -6,17 +6,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gi.repository import GLib
-
 from claude_lens.claude import ClaudeSession, is_missing_session
 from claude_lens.config import DEFAULT_CONFIG
+
+from gi.repository import GLib
 
 FAKE = Path(__file__).with_name('fake_claude.py')
 MISSING = '00000000-0000-0000-0000-000000000000'
 
 
 class SessionCase(unittest.TestCase):
-    """Una ClaudeSession contra el claude falso, con un loop de GLib para esperar eventos."""
+    """A ClaudeSession against the fake claude, with a GLib loop to wait for events."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -46,7 +46,7 @@ class SessionCase(unittest.TestCase):
             self.loop.quit()
 
     def run_loop(self, ms):
-        """Correr el loop hasta que _on_event lo corte o pasen ms milisegundos."""
+        """Run the loop until _on_event stops it or ms milliseconds pass."""
         def expire():
             self.loop.quit()
             return GLib.SOURCE_REMOVE
@@ -71,14 +71,14 @@ class SessionCase(unittest.TestCase):
 
 class SessionTest(SessionCase):
     def test_turn_streams_text_and_records_session(self):
-        result = self.run_turn([{'type': 'text', 'text': 'hola'}])
+        result = self.run_turn([{'type': 'text', 'text': 'hello'}])
         self.assertEqual(result['subtype'], 'success')
-        self.assertEqual(self.text(), 'eco (0 imágenes): hola')
+        self.assertEqual(self.text(), 'echo (0 images): hello')
         self.assertTrue(self.session.session_id)
         self.assertEqual(self.session.current_workdir, self._tmp.name)
 
     def test_safe_defaults_in_argv(self):
-        self.run_turn([{'type': 'text', 'text': 'hola'}])
+        self.run_turn([{'type': 'text', 'text': 'hello'}])
         argv = self.last_argv()
         self.assertEqual(argv[argv.index('--permission-mode') + 1], 'default')
         self.assertEqual(argv[argv.index('--permission-prompt-tool') + 1], 'stdio')
@@ -87,10 +87,10 @@ class SessionTest(SessionCase):
         self.assertNotIn('--resume', argv)
 
     def test_permission_allow_and_deny(self):
-        for allow, reply in ((True, 'permitido'), (False, 'denegado')):
+        for allow, reply in ((True, 'allowed'), (False, 'denied')):
             self.on_permission = lambda e, allow=allow: self.session.answer_permission(
                 e['request_id'], allow, e['request']['input'])
-            result = self.run_turn([{'type': 'text', 'text': 'PERMISO'}])
+            result = self.run_turn([{'type': 'text', 'text': 'PERMISSION'}])
             self.assertEqual(result['result'], reply)
 
     def test_same_process_keeps_conversation(self):
@@ -102,31 +102,31 @@ class SessionTest(SessionCase):
 
     def test_reset_resumes_session(self):
         self.session.reset('sesion-guardada', self._tmp.name)
-        self.run_turn([{'type': 'text', 'text': 'hola'}])
+        self.run_turn([{'type': 'text', 'text': 'hello'}])
         argv = self.last_argv()
         self.assertEqual(argv[argv.index('--resume') + 1], 'sesion-guardada')
         self.assertEqual(self.session.session_id, 'sesion-guardada')
 
     def test_missing_session(self):
         self.session.reset(MISSING)
-        result = self.run_turn([{'type': 'text', 'text': 'hola'}])
+        result = self.run_turn([{'type': 'text', 'text': 'hello'}])
         self.assertTrue(result['is_error'])
         self.assertTrue(is_missing_session(' '.join(result['errors'])))
 
     def test_stop_discards_old_events(self):
-        self.session.send([{'type': 'text', 'text': 'hola'}])
+        self.session.send([{'type': 'text', 'text': 'hello'}])
         self.session.stop()
         self.run_loop(500)
         self.assertEqual(self.events, [])
 
     def test_missing_binary_raises(self):
-        os.environ['CLAUDE_LENS_CLAUDE'] = '/no/existe/claude'
+        os.environ['CLAUDE_LENS_CLAUDE'] = '/does/not/exist/claude'
         with self.assertRaises(OSError):
-            self.session.send([{'type': 'text', 'text': 'hola'}])
+            self.session.send([{'type': 'text', 'text': 'hello'}])
 
 
 class IdleTest(SessionCase):
-    """Cierre por inactividad: libera el proceso y el próximo mensaje retoma la sesión."""
+    """Idle timeout: frees the process and the next message resumes the session."""
 
     IDLE_MINUTES = 0.005  # 300 ms
 
@@ -135,43 +135,43 @@ class IdleTest(SessionCase):
         self.session.config['idle_minutes'] = self.IDLE_MINUTES
 
     def test_closes_after_idle_without_exit_event(self):
-        self.run_turn([{'type': 'text', 'text': 'hola'}])
+        self.run_turn([{'type': 'text', 'text': 'hello'}])
         session_id = self.session.session_id
         self.assertTrue(self.session.running())
         self.events.clear()
         self.run_loop(1500)
-        self.assertFalse(self.session.running(), 'sigue abierto después del tiempo sin uso')
-        self.assertEqual(self.session.session_id, session_id, 'perdió la sesión')
-        self.assertEqual(self.events, [], 'no tiene que avisar nada (ni _exit) al cerrarlo a propósito')
+        self.assertFalse(self.session.running(), 'still running after the idle timeout')
+        self.assertEqual(self.session.session_id, session_id, 'lost the session')
+        self.assertEqual(self.events, [], 'closing it on purpose must not emit anything (not even _exit)')
 
     def test_resumes_with_context_after_idle(self):
-        self.run_turn([{'type': 'text', 'text': 'primero'}])
+        self.run_turn([{'type': 'text', 'text': 'first'}])
         session_id = self.session.session_id
         self.run_loop(1500)
         self.assertFalse(self.session.running())
-        result = self.run_turn([{'type': 'text', 'text': 'HISTORIA'}])
+        result = self.run_turn([{'type': 'text', 'text': 'HISTORY'}])
         self.assertEqual(result['subtype'], 'success')
         argv = self.last_argv()
         self.assertEqual(argv[argv.index('--resume') + 1], session_id)
-        self.assertEqual(self.text(), 'historia: primero', 'no recuerda la conversación')
-        self.assertEqual(self.session.current_workdir, self._tmp.name, 'retomó en otra carpeta')
+        self.assertEqual(self.text(), 'history: first', 'does not remember the conversation')
+        self.assertEqual(self.session.current_workdir, self._tmp.name, 'resumed in a different directory')
 
     def test_never_closes_during_a_turn_or_pending_permission(self):
         pending = []
         self.on_permission = lambda event: (pending.append(event), self.loop.quit())
-        self.session.send([{'type': 'text', 'text': 'PERMISO'}])
+        self.session.send([{'type': 'text', 'text': 'PERMISSION'}])
         self.run_loop(10000)
-        self.assertTrue(pending, 'no llegó el pedido de permiso')
-        self.run_loop(1500)  # mucho más que el tiempo sin uso, con el permiso esperando
-        self.assertTrue(self.session.running(), 'se cerró con un permiso sin responder')
+        self.assertTrue(pending, 'the permission request never arrived')
+        self.run_loop(1500)  # much longer than the idle timeout, with the permission request pending
+        self.assertTrue(self.session.running(), 'closed with an unanswered permission request')
         request = pending[0]
         self.events.clear()
         self.session.answer_permission(request['request_id'], True, request['request']['input'])
         self.run_loop(10000)
         self.assertEqual(self.events[-1]['type'], 'result')
-        self.assertEqual(self.text(), 'permitido')
+        self.assertEqual(self.text(), 'allowed')
         self.run_loop(1500)
-        self.assertFalse(self.session.running(), 'no se cerró después de terminar el turno')
+        self.assertFalse(self.session.running(), 'not closed after the turn ended')
 
     def test_prestarted_process_also_closes(self):
         self.session.ensure_started()
@@ -180,7 +180,7 @@ class IdleTest(SessionCase):
 
     def test_zero_means_never(self):
         self.session.config['idle_minutes'] = 0
-        self.run_turn([{'type': 'text', 'text': 'hola'}])
+        self.run_turn([{'type': 'text', 'text': 'hello'}])
         self.run_loop(800)
         self.assertTrue(self.session.running())
 

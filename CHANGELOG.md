@@ -1,0 +1,29 @@
+# Registro de cambios
+
+## Sin publicar
+
+- Reorganización del código por responsabilidad: paquetes `claude/` (comando, protocolo y
+  proceso), `conversation/` (historial y controlador), `rendering/` y `desktop/`, y un
+  widget por archivo en `ui/widgets/`. La extensión se divide en `capture.js`,
+  `launcher.js` e `indicator.js`. El diseño se describe en `docs/ARCHITECTURE.md`.
+- La lógica de la conversación se traslada de la ventana a `ConversationController`, con
+  pruebas propias que no requieren pantalla.
+- Prueba de arquitectura que impide dependencias entre capas no permitidas.
+- Código, comentarios y mensajes de desarrollo en inglés; documentación en español neutro.
+- Reglas de lint más estrictas (orden de imports, modernización y simplificaciones);
+  integración continua corregida.
+- Cierre de Claude Code tras 10 minutos sin uso (configurable), con reanudación mediante
+  `--resume`.
+
+## 0.4.0
+
+- Fórmulas LaTeX dibujadas con mathtext: sin recortes en los bordes, con soporte para
+  modo claro y oscuro y para pantallas HiDPI.
+- Interfaz: indicador de estado en el chat, botón para volver al final, ficha para la
+  captura adjunta, atajo configurado visible en la pantalla inicial y acciones
+  secundarias que aparecen al pasar el puntero.
+
+## 0.3.0
+
+- Primera versión: extensión de GNOME Shell y aplicación GTK 4 sobre Claude Code, con
+  historial, permisos en la ventana, preferencias y paquete para Arch Linux.

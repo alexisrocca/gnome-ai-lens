@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Imitación de `claude -p --input-format stream-json --output-format stream-json`.
+"""Stand-in for `claude -p --input-format stream-json --output-format stream-json`.
 
-Reproduce lo que hace Claude Code real en las partes que usa Claude Lens, sin
-red ni costo:
+Reproduces what the real Claude Code does in the parts Claude Lens uses, with no
+network and no cost:
 
-- Responde "eco (N imágenes): <texto>" a cada mensaje, o el texto tal cual si
-  empieza con DECÍ: (para probar cómo se muestran respuestas).
-- Si el texto dice PERMISO, pide permiso para un Bash y responde según la decisión.
-- Con --resume <MISSING_SESSION> falla como la real: "No conversation found".
-- FAKE_CLAUDE_LOG=<archivo> registra los argumentos de cada ejecución (una línea JSON)
-  y guarda los mensajes de cada sesión en <archivo>.sesiones.json, para que --resume
-  recuerde lo anterior como la real: HISTORIA responde los mensajes previos de la sesión.
+- Replies "echo (N images): <text>" to each message, or the text verbatim if it
+  starts with SAY: (to test how replies are displayed).
+- If the text contains PERMISSION, it asks permission for a Bash command and
+  replies according to the decision.
+- With --resume <MISSING_SESSION> it fails like the real one: "No conversation found".
+- FAKE_CLAUDE_LOG=<file> records the arguments of each run (one JSON line) and
+  stores each session's messages in <file>.sessions.json, so --resume remembers
+  earlier messages like the real one: HISTORY replies with the session's previous messages.
 """
 
 import json
@@ -27,11 +28,11 @@ resume = args[args.index('--resume') + 1] if '--resume' in args else None
 session = resume or str(uuid.uuid4())
 
 
-STATE = os.environ.get('FAKE_CLAUDE_LOG', '') and os.environ['FAKE_CLAUDE_LOG'] + '.sesiones.json'
+STATE = os.environ.get('FAKE_CLAUDE_LOG', '') and os.environ['FAKE_CLAUDE_LOG'] + '.sessions.json'
 
 
 def history(add=None):
-    """Los mensajes anteriores de esta sesión; con add, además lo agrega."""
+    """This session's previous messages; with add, also appends it."""
     if not STATE:
         return []
     try:
@@ -73,12 +74,12 @@ def text_reply(reply):
 
 
 def ask_permission():
-    """Pide permiso para un Bash; devuelve True si el usuario lo permitió."""
+    """Asks permission for a Bash command; returns True if the user allowed it."""
     request_id = str(uuid.uuid4())
     out({'type': 'control_request', 'request_id': request_id, 'request': {
         'subtype': 'can_use_tool', 'tool_name': 'Bash', 'display_name': 'Bash',
-        'input': {'command': 'touch /tmp/claude-lens-test', 'description': 'Crear un archivo'},
-        'description': 'Crear un archivo',
+        'input': {'command': 'touch /tmp/claude-lens-test', 'description': 'Create a file'},
+        'description': 'Create a file',
         'permission_suggestions': [{'type': 'addRules', 'behavior': 'allow',
                                     'destination': 'localSettings',
                                     'rules': [{'toolName': 'Bash', 'ruleContent': 'touch:*'}]}]}})
@@ -104,7 +105,7 @@ for line in sys.stdin:
     text = ' '.join(b.get('text', '') for b in blocks if b.get('type') == 'text')
     images = sum(b.get('type') == 'image' for b in blocks)
 
-    if 'PERMISO' in text:
+    if 'PERMISSION' in text:
         allowed = ask_permission()
         out({'type': 'assistant', 'session_id': session, 'parent_tool_use_id': None,
              'message': {'role': 'assistant', 'content': [
@@ -113,14 +114,14 @@ for line in sys.stdin:
         out({'type': 'user', 'session_id': session, 'parent_tool_use_id': None,
              'message': {'role': 'user', 'content': [
                  {'type': 'tool_result', 'tool_use_id': 'toolu_1', 'is_error': not allowed,
-                  'content': 'hecho' if allowed else 'El usuario denegó este permiso.'}]}})
-        reply = 'permitido' if allowed else 'denegado'
-    elif text == 'HISTORIA':
-        reply = 'historia: ' + ' | '.join(history())
-    elif text.startswith('DECÍ:'):
-        reply = text[len('DECÍ:'):]
+                  'content': 'hecho' if allowed else 'The user denied this permission.'}]}})
+        reply = 'allowed' if allowed else 'denied'
+    elif text == 'HISTORY':
+        reply = 'history: ' + ' | '.join(history())
+    elif text.startswith('SAY:'):
+        reply = text[len('SAY:'):]
     else:
-        reply = f'eco ({images} imágenes): {text}'
+        reply = f'echo ({images} images): {text}'
     history(add=text)
     text_reply(reply)
     out({'type': 'result', 'subtype': 'success', 'is_error': False, 'result': reply,

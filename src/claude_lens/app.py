@@ -1,9 +1,9 @@
-"""La aplicación: una sola instancia en segundo plano que recibe capturas por línea de comandos.
+"""The application: a single background instance that receives captures on the command line.
 
-    claude-lens [--image PNG [--source "App — Ventana"]] [--show|--toggle|--new|--background]
+    claude-lens [--image PNG [--source "App — Window"]] [--show|--toggle|--new|--background]
 
-La primera ejecución queda corriendo (arranca con la sesión, con --background).
-Las siguientes, como las que lanza la extensión, le pasan sus argumentos y terminan.
+The first run keeps running (it starts with the session, with --background).
+Later runs, such as the ones launched by the extension, forward their arguments and exit.
 """
 
 import logging
@@ -13,13 +13,11 @@ import sys
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import __version__
-from .capture import portal_capture, shell_capture
 from .config import APP_ID, CONFIG_PATH, HISTORY_DIR, load_config
-from .history import History
+from .conversation import History
+from .desktop.capture import portal_capture, shell_capture
 from .ui.preferences import PreferencesDialog
 from .ui.window import LensWindow
-
-log = logging.getLogger(__name__)
 
 OPTIONS = [
     ('image', GLib.OptionArg.STRING, 'Adjuntar una captura (PNG)', 'ARCHIVO'),
@@ -47,11 +45,11 @@ class LensApp(Adw.Application):
         if options.contains('version'):
             print(f'claude-lens {__version__}')
             return 0
-        return -1  # seguir: pasarle la línea de comandos a la instancia principal
+        return -1  # continue: forward the command line to the primary instance
 
     def do_startup(self):
         Adw.Application.do_startup(self)
-        self.hold()  # sigue viva con la ventana cerrada
+        self.hold()  # stay alive while the window is closed
         css = Gtk.CssProvider()
         css.load_from_path(os.path.join(os.path.dirname(__file__), 'ui', 'style.css'))
         Gtk.StyleContext.add_provider_for_display(
@@ -73,14 +71,11 @@ class LensApp(Adw.Application):
         self.window = LensWindow(self, load_config(self.config_path), self.config_path,
                                  History(self.history_dir))
         if self.prestart:
-            # Arrancar Claude Code de antemano para que la primera respuesta no espere.
+            # Start Claude Code ahead of time so the first reply does not have to wait.
             GLib.timeout_add_seconds(2, self._prestart)
 
     def _prestart(self):
-        try:
-            self.window.session.ensure_started()
-        except OSError as error:
-            log.warning('no se pudo iniciar Claude Code: %s', error)
+        self.window.controller.prestart()
         return GLib.SOURCE_REMOVE
 
     def do_command_line(self, command_line):
@@ -116,7 +111,7 @@ class LensApp(Adw.Application):
         self.send_notification('claude-lens', notification)
 
     def capture(self):
-        """Ocultar el chat y pedir una captura (a la extensión o, si no está, al portal)."""
+        """Hide the chat and request a capture (from the extension or, if missing, the portal)."""
         self.window.set_visible(False)
         bus = self.get_dbus_connection()
 
@@ -129,15 +124,15 @@ class LensApp(Adw.Application):
             shell_capture(bus, lambda: portal_capture(bus, from_portal))
             return GLib.SOURCE_REMOVE
 
-        GLib.timeout_add(200, request)  # que la ventana termine de irse antes de capturar
+        GLib.timeout_add(200, request)  # let the window finish hiding before capturing
 
     def quit_all(self):
-        self.window.session.stop()
+        self.window.controller.shutdown()
         self.quit()
 
 
 def main(argv=None):
-    # CLAUDE_LENS_DEBUG=1 muestra el detalle (procesos de Claude Code, líneas raras).
+    # CLAUDE_LENS_DEBUG=1 shows details (Claude Code processes, unexpected lines).
     logging.basicConfig(format='claude-lens: %(levelname)s %(name)s: %(message)s',
                         level=logging.DEBUG if os.environ.get('CLAUDE_LENS_DEBUG') else logging.INFO)
     return LensApp().run(argv if argv is not None else sys.argv)

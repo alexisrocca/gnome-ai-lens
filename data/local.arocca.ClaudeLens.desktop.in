@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Claude Lens
-Comment=Marcá algo en pantalla y preguntale a Claude
+Comment=Consulte a Claude sobre lo que se muestra en pantalla
 Exec=@BINDIR@/claude-lens --show
 Icon=local.arocca.ClaudeLens
 Terminal=false

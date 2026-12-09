@@ -1,104 +1,27 @@
-"""Fórmulas LaTeX.
+"""LaTeX formulas as text: Pango markup with subscripts, superscripts and Unicode
+symbols. Used for inline formulas ($…$) and as a fallback for the ones latex_image
+cannot render.
 
-- render_png(): dibuja una fórmula con el mathtext de matplotlib (no hace falta
-  TeX instalado). Si matplotlib no está o la fórmula usa algo que mathtext no
-  soporta, devuelve None.
-- to_markup(): la fórmula como markup de Pango (subíndices, superíndices y
-  símbolos Unicode), para las fórmulas dentro del texto y como plan B.
-- split_lines(): separa entornos de varias líneas (aligned, cases…) en líneas.
+- to_markup(): the formula as Pango markup.
+- split_lines(): splits multi-line environments (aligned, cases…) into lines.
 """
 
-import io
-import logging
 import re
-import struct
-from collections import OrderedDict
 
 from gi.repository import GLib
-
-log = logging.getLogger(__name__)
-
-# --------------------------------------------------------------------- dibujo
-
-_DISPLAY_FRAC = re.compile(r'\\frac(?![a-zA-Z])')
-_cache = OrderedDict()   # (latex, color, escala, tamaño) -> (png, ancho, alto) | None
-_CACHE_SIZE = 256
-# Margen transparente, en puntos: la caja que calcula mathtext es justa y, al pasar a
-# píxeles, los bordes de los glifos (el tope de un numerador, una raíz) quedaban cortados.
-_PADDING = 3
-_mathtext = False         # False: todavía no se intentó importar; None: no está
-
-
-def _load_mathtext():
-    global _mathtext
-    if _mathtext is False:
-        try:
-            from matplotlib.figure import Figure
-            from matplotlib.font_manager import FontProperties
-            from matplotlib.mathtext import MathTextParser
-            _mathtext = (MathTextParser('path'), Figure, FontProperties)
-        except ImportError:
-            log.info('sin matplotlib: las fórmulas se muestran como texto')
-            _mathtext = None
-    return _mathtext
-
-
-def renderer_available():
-    return _load_mathtext() is not None
-
-
-def render_png(latex, color='#000000', scale=1, size=14):
-    """(png, ancho, alto) en píxeles de pantalla de una línea de LaTeX, o None.
-
-    Se dibuja en estilo display (\\frac como \\dfrac) con la tipografía de LaTeX.
-    """
-    latex = latex.strip()
-    key = (latex, color, scale, size)
-    if key in _cache:
-        _cache.move_to_end(key)
-        return _cache[key]
-    loaded = _load_mathtext()
-    if loaded is None or not latex or '$' in latex:
-        return None
-    parser, figure, font_properties = loaded
-    display = _DISPLAY_FRAC.sub(r'\\dfrac', latex)
-    source = f'${display}$'
-    prop = font_properties(size=size, math_fontfamily='cm')  # la tipografía de LaTeX
-    buffer = io.BytesIO()
-    try:
-        # Como matplotlib.mathtext.math_to_image, pero con fondo transparente.
-        width, height, depth, _, _ = parser.parse(source, dpi=72, prop=prop)
-        width, height = width + 2 * _PADDING, height + 2 * _PADDING
-        fig = figure(figsize=(width / 72, height / 72))
-        fig.text(_PADDING / width, (depth + _PADDING) / height, source, fontproperties=prop,
-                 color=color)
-        fig.savefig(buffer, dpi=96 * scale, format='png', transparent=True)
-    except Exception as error:  # noqa: BLE001 - mathtext falla de muchas formas con LaTeX que no soporta
-        log.debug('mathtext no pudo con %r: %s', latex, error)
-        result = None
-    else:
-        png = buffer.getvalue()
-        width, height = struct.unpack('>II', png[16:24])  # cabecera IHDR del PNG
-        result = (png, width, height)
-    _cache[key] = result
-    if len(_cache) > _CACHE_SIZE:
-        _cache.popitem(last=False)
-    return result
-
 
 _ENVIRONMENT = re.compile(r'\\begin\{([a-zA-Z]+\*?)\}(?:\{[^}]*\})?(.*?)\\end\{\1\}', re.S)
 _LINE_BREAK = re.compile(r'\\\\(?:\[[^\]]*\])?')
 
 
 def split_lines(latex):
-    """Las líneas de una fórmula: separa \\\\ y saca los entornos y los & de alineación."""
+    """The lines of a formula: splits on \\\\ and removes environments and alignment &."""
     match = _ENVIRONMENT.search(latex)
     body = match.group(2) if match else latex
     lines = [line.replace('&', ' ').strip() for line in _LINE_BREAK.split(body)]
     return [line for line in lines if line] or [latex.strip()]
 
 
-# ------------------------------------------------------------- como texto
 
 GREEK = {
     'alpha': 'α', 'beta': 'β', 'gamma': 'γ', 'delta': 'δ', 'epsilon': 'ϵ', 'varepsilon': 'ε',
@@ -109,7 +32,7 @@ GREEK = {
     'Gamma': 'Γ', 'Delta': 'Δ', 'Theta': 'Θ', 'Lambda': 'Λ', 'Xi': 'Ξ', 'Pi': 'Π',
     'Sigma': 'Σ', 'Upsilon': 'Υ', 'Phi': 'Φ', 'Psi': 'Ψ', 'Omega': 'Ω',
 }
-# Relaciones y operaciones: van con espacio a los lados.
+# Relations and operators: surrounded by spaces.
 OPERATORS = {
     'cdot': '·', 'times': '×', 'div': '÷', 'pm': '±', 'mp': '∓', 'ast': '∗',
     'leq': '≤', 'le': '≤', 'geq': '≥', 'ge': '≥', 'neq': '≠', 'ne': '≠', 'approx': '≈',
@@ -155,7 +78,7 @@ def _plain(markup):
 
 
 def _wrap(markup):
-    """Entre paréntesis si es más que un solo término (para fracciones y raíces)."""
+    """Parenthesized if it is more than a single term (for fractions and roots)."""
     plain = _plain(markup).strip()
     if len(plain) > 1 and re.search(r'[\s+−=·×±/]', plain) and not (
             plain.startswith('(') and plain.endswith(')')):
@@ -196,7 +119,7 @@ class _Converter:
                 self.take()
                 if in_group:
                     break
-                continue  # llave suelta
+                continue  # stray brace
             out.append(self.atom(out))
         return ''.join(out)
 
@@ -211,7 +134,7 @@ class _Converter:
         return self.atom([])
 
     def raw_argument(self):
-        """El texto de {…} tal cual (modo texto), sin convertir."""
+        """The text inside {…} verbatim (text mode), unconverted."""
         while (token := self.peek()) is not None and token[0] == 'space':
             self.take()
         if token is None or token[0] != 'open':
@@ -229,7 +152,7 @@ class _Converter:
         return GLib.markup_escape_text(''.join(parts))
 
     def optional(self):
-        """[…] opcional (el índice de \\sqrt[n]{x})."""
+        """Optional […] (the index of \\sqrt[n]{x})."""
         token = self.peek()
         if token != ('char', '['):
             return None
@@ -243,7 +166,7 @@ class _Converter:
     def operator(symbol, out):
         previous = _plain(''.join(out)).rstrip()
         if not previous or previous[-1] in '(=+−·×±≤≥≠≈→⇒/[{,':
-            return symbol  # signo, no operación: -x
+            return symbol  # sign, not an operation: -x
         return f' {symbol} '
 
     def atom(self, out):
@@ -305,9 +228,9 @@ class _Converter:
             return '\n' if self.display and name == 'end' else ''
         if name in IGNORED:
             if self.peek() == ('char', '.'):
-                self.take()  # \left. y \right. no dibujan nada
+                self.take()  # \left. and \right. draw nothing
             return ''
-        return GLib.markup_escape_text(name)  # desconocido: al menos el nombre
+        return GLib.markup_escape_text(name)  # unknown: keep at least the name
 
     def convert(self):
         markup = self.sequence().replace('</i><i>', '')  # <i>m</i><i>e</i> → <i>me</i>
@@ -316,5 +239,5 @@ class _Converter:
 
 
 def to_markup(latex, display=False):
-    """La fórmula como markup de Pango. display: los saltos de línea (\\\\) se respetan."""
+    """The formula as Pango markup. display: line breaks (\\\\) are kept."""
     return _Converter(latex, display).convert()

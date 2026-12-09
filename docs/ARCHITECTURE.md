@@ -1,0 +1,96 @@
+# Arquitectura
+
+Claude Lens se compone de dos piezas: una **extensión de GNOME Shell** (GJS), que realiza
+las tareas que solo pueden ejecutarse dentro del compositor, y una **aplicación GTK 4**
+(Python), que mantiene la conversación con Claude Code.
+
+```
+ atajo / panel / D-Bus           claude-lens --image <png>           stdin/stdout
+┌──────────────────────┐  spawn  ┌──────────────────────────┐  JSON  ┌──────────────┐
+│ extensión (GJS)      │ ──────▶ │ app (instancia única)    │ ◀────▶ │ claude -p    │
+│ capture · launcher   │ ◀────── │ controller · ui · history│        │ (Claude Code)│
+│ indicator            │  D-Bus  └──────────────────────────┘        └──────────────┘
+└──────────────────────┘ Capture()
+```
+
+## Aplicación: paquetes y dependencias
+
+Cada paquete tiene una única responsabilidad y depende solo de los paquetes ubicados por
+debajo de él. La prueba `tests/test_architecture.py` verifica estas reglas.
+
+```
+ui/            widgets de GTK: presentan la información, no toman decisiones
+  │
+conversation/  la conversación: historial en disco y controlador (sin widgets)
+  │
+claude/        Claude Code: argumentos, protocolo, proceso y prompts (sin GTK)
+  │
+config.py      rutas y config.json
+
+rendering/     Markdown y LaTeX → markup o PNG (utilizado por los widgets)
+desktop/       capturas, atajos e imágenes (utilizado por app, controller y ui)
+app.py         Adw.Application: línea de comandos y acciones; ensambla el conjunto
+```
+
+| Módulo | Responsabilidad |
+|---|---|
+| `app.py` | Instancia única (GApplication), opciones `--image/--show/--toggle/--new`, acciones y atajos de la ventana, notificaciones. |
+| `config.py` | `APP_ID`, rutas, valores predeterminados y lectura y escritura atómica de `config.json`. |
+| `claude/command.py` | Ubicación del ejecutable `claude` y argumentos de invocación (los permisos siempre se solicitan por stdio). |
+| `claude/protocol.py` | Funciones puras para construir los mensajes stream-json e interpretar los resultados. |
+| `claude/session.py` | Ciclo de vida del proceso: inicio, lectura en hilos dedicados, entrega de eventos en el hilo de GTK, `--resume` y cierre por inactividad. |
+| `claude/prompts.py` | Prompt de sistema, acciones rápidas, etiquetas de captura y transcripción. |
+| `claude/tools.py` | Descripción y recorte del uso de herramientas. |
+| `conversation/history.py` | `Conversation` y `History`: un JSON y una carpeta de capturas por conversación, títulos y transcripción. |
+| `conversation/controller.py` | `ConversationController`: construye los mensajes, interpreta cada evento, guarda el historial e indica a la vista qué mostrar mediante `ConversationView`. |
+| `rendering/markdown.py` | Conversión de Markdown en bloques (texto, código, fórmula) y markup de Pango. |
+| `rendering/latex_image.py` | Conversión de una fórmula en PNG transparente mediante mathtext (matplotlib es opcional). |
+| `rendering/latex_markup.py` | Conversión de una fórmula en markup de Pango con Unicode (fórmulas en línea y alternativa). |
+| `desktop/capture.py` | Solicitud de capturas a la extensión por D-Bus o, en su defecto, al portal. |
+| `desktop/shortcuts.py` | Acceso a los atajos globales, almacenados en el schema de la extensión. |
+| `desktop/images.py` | Lectura y reducción de capturas. |
+| `ui/window.py` | Construcción de la ventana e implementación de `ConversationView`. |
+| `ui/chat_view.py` · `composer.py` · `history_panel.py` · `preferences.py` | Componentes de la ventana. |
+| `ui/widgets/` | Un widget por archivo: mensajes, fórmulas, herramientas, permisos y adjuntos. |
+
+La extensión sigue el mismo criterio: `capture.js` (selección y captura de la zona),
+`launcher.js` (ejecución de la aplicación con un token de activación), `indicator.js`
+(ícono y menú del panel) y `extension.js`, que únicamente los conecta.
+
+## Recorrido de un mensaje
+
+1. Al enviar, `LensWindow.send()` toma el texto y las capturas del `Composer` e invoca
+   `ConversationController.send()`.
+2. El controlador reduce las capturas, las guarda en la conversación, construye los
+   bloques de contenido (`protocol`) y los entrega a `ClaudeSession.send()`.
+3. `ClaudeSession` escribe en la entrada estándar de `claude -p`; un hilo lee la salida y
+   entrega cada evento en el hilo de GTK.
+4. El controlador interpreta cada evento (`stream_event`, `assistant`, `control_request`,
+   `result`, entre otros), guarda lo que corresponde en `Conversation` y notifica a la
+   vista: `begin_reply`/`append_reply`, `add_tool`, `ask_permission`, `show_status`, etc.
+5. La respuesta a un pedido de permiso regresa por `ConversationController.answer_permission()`.
+
+## Decisiones de diseño
+
+- **Claude Code CLI en lugar de la API**: se utiliza la sesión iniciada por el usuario,
+  sin claves de API.
+- **Permisos siempre en la ventana**: `--permission-mode default` y
+  `--permission-prompt-tool stdio`, con independencia de la configuración de Claude Code.
+  *Permitir siempre* se limita a la sesión (`destination: session`).
+- **Controlador independiente de los widgets**: toda la lógica se prueba sin pantalla
+  (`tests/test_controller.py`); la interfaz se prueba por separado en un mutter headless.
+- **Sesiones perdidas**: si `--resume` falla, la conversación continúa a partir de la
+  transcripción guardada.
+- **Consumo de memoria**: el proceso de Claude Code se cierra tras `idle_minutes` sin uso
+  y se retoma con `--resume`.
+- **Idiomas**: el código, los comentarios y los mensajes de commit se escriben en inglés;
+  la documentación y la interfaz, en español.
+
+## Pruebas
+
+| Comando | Alcance |
+|---|---|
+| `make unit` | Funciones puras, sesión y controlador frente a `tests/fake_claude.py`. |
+| `make ui` | La aplicación real en `mutter --headless`, con un D-Bus propio. |
+| `make shell` | La extensión en un `gnome-shell --headless` aislado. |
+| `make lint` | ruff, shellcheck, `node --check`, schema y archivos `.desktop`. |

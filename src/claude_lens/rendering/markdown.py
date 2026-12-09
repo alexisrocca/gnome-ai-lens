@@ -1,20 +1,20 @@
-"""Markdown simple → markup de Pango (lo que entiende Gtk.Label).
+"""Simple Markdown → Pango markup (what Gtk.Label understands).
 
-No es un parser completo: cubre lo que Claude usa en respuestas cortas
-(negrita, itálica, `código`, links, títulos, listas, citas, bloques ```) y
-fórmulas LaTeX: en bloque ($$…$$, \\[…\\], \\begin{…}) se dibujan aparte; dentro
-del texto ($…$, \\(…\\)) se convierten a texto con subíndices y símbolos.
+Not a full parser: it covers what Claude uses in short replies (bold, italics,
+`code`, links, headings, lists, quotes, ``` blocks) and LaTeX formulas: display
+formulas ($$…$$, \\[…\\], \\begin{…}) are rendered separately; inline formulas
+($…$, \\(…\\)) are converted to text with subscripts and symbols.
 """
 
 import re
 
 from gi.repository import GLib
 
-from .latex import to_markup as latex_markup
+from .latex_markup import to_markup as latex_markup
 
 _INLINE_CODE = re.compile(r'`([^`\n]+)`')
-# $$…$$ y \(…\) dentro de una línea, o $…$ con la regla de Pandoc: el $ de apertura
-# va pegado al contenido y el de cierre no va seguido de un dígito («$5 y $10» no es fórmula).
+# $$…$$ and \(…\) within a line, or $…$ following Pandoc's rule: the opening $ is
+# attached to the content and the closing one is not followed by a digit ("$5 and $10").
 _INLINE_MATH = re.compile(r'\$\$(.+?)\$\$|\\\((.+?)\\\)'
                           r'|(?<![\\$\w])\$(?=[^\s$])(.+?)(?<=[^\s\\$])\$(?![\d$\w])')
 _BOLD = re.compile(r'\*\*(.+?)\*\*')
@@ -26,7 +26,7 @@ _RULE = re.compile(r'\s*([-*_])\1{2,}\s*')
 _TABLE = re.compile(r'((?:^\|.*\|\s*$\n?)+)', re.M)
 _MATH_ENV = re.compile(r'\\begin\{(equation|align|aligned|gather|gathered|multline|split|'
                        r'cases|eqnarray|[pbBvV]?matrix)\*?\}')
-# Marcadores de uso privado (GLib corta los strings en NUL).
+# Private-use markers (GLib truncates strings at NUL).
 _CODE = ('\ue000', '\ue001')
 _MATH = ('\ue002', '\ue003')
 
@@ -70,23 +70,23 @@ def text_markup(text):
 
 
 def _math_opener(stripped):
-    """Si la línea abre una fórmula en bloque: (contenido, cierre, el cierre es parte de
-    la fórmula, desde dónde buscar el cierre). Si no, None."""
+    """If the line opens a display formula: (content, closing delimiter, whether the
+    delimiter belongs to the formula, where to search for it from). Otherwise None."""
     if stripped.startswith('$$'):
         return stripped[2:], '$$', False, 0
     if stripped.startswith('\\['):
         return stripped[2:], '\\]', False, 0
     match = _MATH_ENV.match(stripped)
-    if match:  # \begin{aligned}…\end{aligned}: los entornos quedan en la fórmula
+    if match:  # \begin{aligned}…\end{aligned}: environments stay in the formula
         return stripped, '\\end{' + match.group(0)[len('\\begin{'):], True, match.end()
     return None
 
 
 def markdown_blocks(text):
-    """[(tipo, contenido)] con tipo 'text', 'code' o 'math'.
+    """[(kind, content)] with kind 'text', 'code' or 'math'.
 
-    Los bloques ``` y las tablas van como código. Un bloque ``` o una fórmula sin
-    cerrar (la respuesta todavía está llegando) se muestran como código.
+    ``` blocks and tables are returned as code. An unclosed ``` block or formula
+    (the reply is still arriving) is shown as code.
     """
     blocks, prose, body, raw = [], [], [], []
     mode = close = None  # mode: 'code' | 'math'

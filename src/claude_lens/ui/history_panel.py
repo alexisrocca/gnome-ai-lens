@@ -1,8 +1,8 @@
-"""Panel lateral del historial: buscar, abrir y borrar conversaciones."""
+"""History sidebar: search, open and delete conversations."""
 
 from gi.repository import Adw, GObject, Gtk, Pango
 
-from ..history import when
+from .formatting import when
 
 
 class HistoryRow(Gtk.ListBoxRow):
@@ -30,7 +30,7 @@ class HistoryRow(Gtk.ListBoxRow):
 
 
 class HistoryPanel(Adw.Bin):
-    """Señales: open(conversación); delete(conversación), ya confirmado por el usuario."""
+    """Signals: open(conversation); delete(conversation), already confirmed by the user."""
 
     __gsignals__ = {
         'open': (GObject.SignalFlags.RUN_FIRST, None, (object,)),
@@ -39,7 +39,7 @@ class HistoryPanel(Adw.Bin):
 
     def __init__(self):
         super().__init__()
-        self._rows = {}  # id de conversación -> HistoryRow
+        self._rows = {}  # conversation id -> HistoryRow
         self._query = ''
         self._list = Gtk.ListBox(css_classes=['navigation-sidebar'])
         self._list.set_filter_func(lambda row: row.conversation.matches(self._query))
@@ -54,7 +54,7 @@ class HistoryPanel(Adw.Bin):
         content.append(search)
         content.append(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True,
                                           child=self._list))
-        view = Adw.ToolbarView(content=content)  # ToolbarView es final: va adentro
+        view = Adw.ToolbarView(content=content)  # ToolbarView is final: it goes inside
         view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title='Historial')))
         self.set_child(view)
 
@@ -69,7 +69,7 @@ class HistoryPanel(Adw.Bin):
             self._list.append(row)
 
     def touch(self, conversation):
-        """Agregarla o subirla al principio, actualizada y seleccionada."""
+        """Add it or move it to the top, refreshed and selected."""
         row = self._rows.get(conversation.id)
         if row is None:
             row = self._rows[conversation.id] = HistoryRow(conversation, self._confirm_delete)

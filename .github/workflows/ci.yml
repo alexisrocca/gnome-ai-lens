@@ -8,10 +8,10 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # Arch: las mismas versiones de GTK, libadwaita y PyGObject que en CachyOS.
+    # Arch: same GTK, libadwaita and PyGObject versions as CachyOS.
     container: archlinux:latest
     steps:
-      - name: Dependencias
+      - name: Dependencies
         run: |
           pacman -Syu --noconfirm --needed git make python-gobject gtk4 libadwaita python-matplotlib \
             glib2 nodejs ruff shellcheck desktop-file-utils
@@ -21,7 +21,7 @@ jobs:
       - name: Lint (Python, ruff, shellcheck, JS, schema, .desktop)
         run: make lint
 
-      - name: Tests unitarios
+      - name: Unit tests
         run: make unit
 
       - name: make install (staged)

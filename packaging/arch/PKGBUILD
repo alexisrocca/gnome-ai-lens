@@ -2,13 +2,13 @@
 pkgname=claude-lens
 pkgver=0.4.0
 pkgrel=1
-pkgdesc="Marcá algo en pantalla y preguntale a Claude, desde GNOME (usa Claude Code)"
+pkgdesc="Select an area of the screen in GNOME and ask Claude about it (uses Claude Code)"
 arch=('any')
 url="https://github.com/alexisrocca/claude-lens"
 license=('MIT')
 depends=('python' 'python-gobject' 'gtk4' 'libadwaita' 'gnome-shell')
-optdepends=('claude-code: el CLI de Claude Code, si no lo instalaste con el instalador oficial'
-            'python-matplotlib: fórmulas LaTeX dibujadas (sin él se muestran como texto)')
+optdepends=('claude-code: Claude Code CLI, unless installed with the official installer'
+            'python-matplotlib: render LaTeX formulas as images (otherwise shown as text)')
 makedepends=('git')
 checkdepends=('python-gobject')
 install=claude-lens.install

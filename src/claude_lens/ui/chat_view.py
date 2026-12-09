@@ -1,13 +1,13 @@
-"""La conversación en pantalla: lista de mensajes con scroll que sigue al final."""
+"""The conversation on screen: a scrolling message list that follows the end."""
 
 from gi.repository import Adw, GLib, Gtk, Pango
 
-from ..shortcuts import extension_settings
+from ..desktop.shortcuts import extension_settings
 from .widgets import AssistantMessage, PermissionCard, ToolRow, UserMessage, markup_label
 
 
 def widget_for_item(item, media_dir):
-    """El widget de un elemento guardado del historial (ver history.py)."""
+    """The widget for an item stored in the history (see history.py)."""
     kind = item.get('kind')
     if kind == 'user':
         shots = [(media_dir / shot['file'], shot.get('source', ''))
@@ -34,15 +34,15 @@ def widget_for_item(item, media_dir):
 
 
 def shortcut_label(settings, key):
-    """'Super+Shift+A' para el atajo guardado en el schema de la extensión, o None."""
+    """'Super+Shift+A' for the shortcut stored in the extension schema, or None."""
     accels = settings.get_strv(key) if settings else []
     ok, keyval, mods = Gtk.accelerator_parse(accels[0]) if accels else (False, 0, 0)
     return Gtk.accelerator_get_label(keyval, mods) if ok and keyval else None
 
 
 class ChatView(Gtk.Stack):
-    """Mensajes con scroll que sigue al final, el estado vacío, un indicador de lo que
-    está haciendo Claude y un botón para volver al final si subiste."""
+    """Messages in a scroller that follows the end, the empty state, an indicator of
+    what Claude is doing and a button to jump back to the end after scrolling up."""
 
     def __init__(self):
         super().__init__(transition_type=Gtk.StackTransitionType.CROSSFADE)
@@ -114,12 +114,12 @@ class ChatView(Gtk.Stack):
             child = child.get_next_sibling()
 
     def set_status(self, text):
-        """Mostrar al final del chat qué está haciendo Claude (None: nada)."""
+        """Show at the end of the chat what Claude is doing (None: nothing)."""
         self._thinking.set_visible(bool(text))
         self._status.set_label(text or '')
 
     def follow(self):
-        """Volver a seguir el final de la conversación."""
+        """Follow the end of the conversation again."""
         self._stick = True
 
     def scroll_to_end(self):

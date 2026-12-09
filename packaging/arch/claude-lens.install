@@ -1,10 +1,10 @@
 post_install() {
-  echo "==> Para usar Claude Lens, cada usuario tiene que:"
-  echo "      1. tener Claude Code instalado y logueado (claude)"
-  echo "      2. activar la extensión: gnome-extensions enable claude-lens@arocca.local"
-  echo "      3. cerrar sesión y volver a entrar"
+  echo "==> Para utilizar Claude Lens, cada usuario debe:"
+  echo "      1. tener Claude Code instalado y con la sesión iniciada (claude);"
+  echo "      2. activar la extensión: gnome-extensions enable claude-lens@arocca.local;"
+  echo "      3. cerrar sesión y volver a ingresar."
 }
 
 post_upgrade() {
-  echo "==> Volvé a iniciar sesión para cargar la versión nueva de la extensión."
+  echo "==> Inicie sesión nuevamente para cargar la nueva versión de la extensión."
 }

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Corre tests/ui_check.py en un mutter headless con su propio D-Bus: no abre
-# ventanas en tu escritorio ni toca tu configuración. Requiere mutter.
+# Runs tests/ui_check.py in a headless mutter with its own D-Bus: it opens no
+# windows on the desktop and does not touch the user's configuration. Needs mutter.
 #
-#   tests/run_ui_check.sh                 prueba
-#   SCREENSHOTS=dir tests/run_ui_check.sh  además guarda capturas en dir
+#   tests/run_ui_check.sh                  run the test
+#   SCREENSHOTS=dir tests/run_ui_check.sh  also save screenshots to dir
 set -euo pipefail
 
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -15,7 +15,7 @@ if [[ -n "${SCREENSHOTS:-}" ]]; then
 fi
 
 if [[ -z "${CLAUDE_LENS_IN_BUS:-}" ]]; then
-  command -v mutter >/dev/null || { echo "Falta mutter para la prueba de interfaz." >&2; exit 1; }
+  command -v mutter >/dev/null || { echo "mutter is required for the UI test." >&2; exit 1; }
   CLAUDE_LENS_IN_BUS=1 exec dbus-run-session -- "$0" "$@"
 fi
 

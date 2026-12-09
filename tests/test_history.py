@@ -5,8 +5,9 @@ import time
 import unittest
 from pathlib import Path
 
-from claude_lens.history import History, conversation_title, when
-from claude_lens.prompts import QUICK_ACTIONS
+from claude_lens.claude.prompts import QUICK_ACTIONS
+from claude_lens.conversation.history import History, conversation_title
+from claude_lens.ui.formatting import when
 
 
 class HistoryTest(unittest.TestCase):
@@ -47,7 +48,7 @@ class HistoryTest(unittest.TestCase):
         new = self.history.new()
         new.add({'kind': 'note', 'text': 'nueva'})
         (self.dir / 'roto.json').write_text('{no es json')
-        with self.assertLogs('claude_lens.history', 'WARNING'):
+        with self.assertLogs('claude_lens.conversation.history', 'WARNING'):
             self.assertEqual([c.id for c in self.history.load_all()], [new.id, old.id])
 
     def test_delete_and_clear(self):
@@ -64,10 +65,10 @@ class HistoryTest(unittest.TestCase):
     def test_matches(self):
         conversation = self.history.new()
         conversation.title = 'Error de nginx'
-        conversation.items = [{'kind': 'assistant', 'text': 'Reiniciá el servicio'}]
+        conversation.items = [{'kind': 'assistant', 'text': 'Reinicie el servicio'}]
         self.assertTrue(conversation.matches(''))
         self.assertTrue(conversation.matches('nginx'))
-        self.assertTrue(conversation.matches('reiniciá'))
+        self.assertTrue(conversation.matches('reinicie'))
         self.assertFalse(conversation.matches('postgres'))
 
     def test_transcript(self):

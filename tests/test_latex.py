@@ -1,8 +1,10 @@
 import struct
 import unittest
 
-from claude_lens.latex import render_png, renderer_available, split_lines, to_markup  # noqa: I001
-from gi.repository import Pango
+from claude_lens.rendering.latex_image import render_png, renderer_available
+from claude_lens.rendering.latex_markup import split_lines, to_markup
+
+from gi.repository import GdkPixbuf, Pango
 
 FORMULA = r'v_{med} = \frac{\Delta x}{\Delta t} = \frac{x_f - x_i}{t_f - t_i}'
 
@@ -10,7 +12,7 @@ FORMULA = r'v_{med} = \frac{\Delta x}{\Delta t} = \frac{x_f - x_i}{t_f - t_i}'
 class ToMarkupTest(unittest.TestCase):
     def check(self, latex, expected, display=False):
         markup = to_markup(latex, display)
-        Pango.parse_markup(markup, -1, '\u0000')  # markup válido
+        Pango.parse_markup(markup, -1, '\u0000')  # valid markup
         self.assertEqual(markup, expected)
 
     def test_velocity_formula(self):
@@ -50,7 +52,7 @@ class SplitLinesTest(unittest.TestCase):
         self.assertEqual(split_lines(FORMULA), [FORMULA])
 
 
-@unittest.skipUnless(renderer_available(), 'sin matplotlib')
+@unittest.skipUnless(renderer_available(), 'matplotlib not installed')
 class RenderTest(unittest.TestCase):
     def test_png_size_matches_header(self):
         png, width, height = render_png(FORMULA, '#ffffff', scale=1)
@@ -59,39 +61,36 @@ class RenderTest(unittest.TestCase):
         double = render_png(FORMULA, '#ffffff', scale=2)
         self.assertAlmostEqual(double[1] / width, 2, delta=0.1)
 
-    def test_transparent_background(self):
-        from gi.repository import GdkPixbuf
-        png, _, _ = render_png('x', '#ffffff')
+    @staticmethod
+    def pixbuf(png):
         loader = GdkPixbuf.PixbufLoader.new_with_type('png')
         loader.write(png)
         loader.close()
-        pixbuf = loader.get_pixbuf()
+        return loader.get_pixbuf()
+
+    @staticmethod
+    def alpha(pixbuf, x, y):
+        offset = y * pixbuf.get_rowstride() + x * pixbuf.get_n_channels() + 3
+        return pixbuf.get_pixels()[offset]
+
+    def test_transparent_background(self):
+        pixbuf = self.pixbuf(render_png('x', '#ffffff')[0])
         self.assertTrue(pixbuf.get_has_alpha())
-        self.assertEqual(pixbuf.get_pixels()[3], 0)  # esquina: alfa 0
+        self.assertEqual(self.alpha(pixbuf, 0, 0), 0)
 
     def test_nothing_touches_the_edges(self):
-        """Que no se corte nada: los bordes de la imagen tienen que quedar transparentes."""
-        from gi.repository import GdkPixbuf
+        """Nothing must be clipped: the image edges have to stay transparent."""
         formulas = [r'v_{med} = \frac{1000\ \text{m}}{5.90\ \text{s}} \approx 169\ \text{m/s}',
                     FORMULA, r'\sqrt{a^2+b^2}', r'\int_0^1 f(x)\,dx',
                     r'\left( \frac{a}{b} \right)^2', 'T', r'\sum_{i=1}^{n} i^2', 'g']
         for latex in formulas:
             for scale in (1, 2):
                 png, width, height = render_png(latex, '#ffffff', scale)
-                loader = GdkPixbuf.PixbufLoader.new_with_type('png')
-                loader.write(png)
-                loader.close()
-                pixbuf = loader.get_pixbuf()
-                pixels, channels = pixbuf.get_pixels(), pixbuf.get_n_channels()
-                stride = pixbuf.get_rowstride()
-
-                def alpha(x, y):
-                    return pixels[y * stride + x * channels + 3]
-
+                pixbuf = self.pixbuf(png)
                 edge = ([(x, 0) for x in range(width)] + [(x, height - 1) for x in range(width)]
                         + [(0, y) for y in range(height)] + [(width - 1, y) for y in range(height)])
-                inked = [point for point in edge if alpha(*point)]
-                self.assertEqual(inked, [], f'{latex!r} a escala {scale} toca el borde')
+                inked = [point for point in edge if self.alpha(pixbuf, *point)]
+                self.assertEqual(inked, [], f'{latex!r} at scale {scale} touches the edge')
 
     def test_cached(self):
         self.assertIs(render_png('x^2', '#000000'), render_png('x^2', '#000000'))

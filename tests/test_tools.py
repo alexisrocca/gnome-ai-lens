@@ -1,6 +1,6 @@
 import unittest
 
-from claude_lens.tools import clip, tool_detail, tool_result_text
+from claude_lens.claude.tools import clip, tool_detail, tool_result_text
 
 
 class ToolDetailTest(unittest.TestCase):
@@ -12,7 +12,7 @@ class ToolDetailTest(unittest.TestCase):
         self.assertEqual(detail, '/a\n− x\n+ y')
 
     def test_write_shows_path_and_start(self):
-        self.assertEqual(tool_detail('Write', {'file_path': '/a', 'content': 'hola'}), '/a\nhola')
+        self.assertEqual(tool_detail('Write', {'file_path': '/a', 'content': 'hello'}), '/a\nhello')
 
     def test_url_query_pattern(self):
         self.assertEqual(tool_detail('WebFetch', {'url': 'https://x'}), 'https://x')
@@ -36,7 +36,7 @@ class ClipTest(unittest.TestCase):
         self.assertEqual(clipped, {'a': 'xxxx…', 'b': ['yyyy…', 3]})
 
     def test_short_untouched(self):
-        self.assertEqual(clip('hola'), 'hola')
+        self.assertEqual(clip('hello'), 'hello')
 
 
 if __name__ == '__main__':

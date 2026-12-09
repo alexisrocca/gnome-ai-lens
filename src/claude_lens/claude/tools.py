@@ -1,10 +1,10 @@
-"""Cómo mostrar y guardar el uso de herramientas de Claude Code."""
+"""How Claude Code tool use is displayed and stored."""
 
 import json
 
 
 def tool_detail(name, data):
-    """Texto que dice qué quiere hacer una herramienta (comando, archivo, URL…)."""
+    """Text describing what a tool wants to do (command, file, URL…)."""
     if name == 'Bash':
         return data.get('command', '')
     path = data.get('file_path') or data.get('notebook_path') or data.get('path')
@@ -21,7 +21,7 @@ def tool_detail(name, data):
 
 
 def tool_result_text(content):
-    """El texto de un tool_result, que puede venir como string o como bloques."""
+    """The text of a tool_result, which may be a string or a list of blocks."""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -30,7 +30,7 @@ def tool_result_text(content):
 
 
 def clip(value, limit=4000):
-    """Achicar textos largos (p. ej. el contenido de un Write) antes de guardarlos."""
+    """Shorten long texts (e.g. the content of a Write) before storing them."""
     if isinstance(value, str):
         return value if len(value) <= limit else value[:limit] + '…'
     if isinstance(value, dict):

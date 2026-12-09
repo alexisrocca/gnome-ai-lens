@@ -4,7 +4,7 @@
           path="/org/gnome/shell/extensions/claude-lens/">
     <key name="capture-shortcut" type="as">
       <default><![CDATA[['<Super><Shift>a']]]></default>
-      <summary>Marcar una zona de la pantalla y mandarla a Claude</summary>
+      <summary>Seleccionar una zona de la pantalla y enviarla a Claude</summary>
     </key>
     <key name="chat-shortcut" type="as">
       <default><![CDATA[['<Super><Shift>c']]]></default>

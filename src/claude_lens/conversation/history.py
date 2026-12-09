@@ -1,7 +1,7 @@
-"""Historial de conversaciones en disco.
+"""Conversation history on disk.
 
-Cada conversación es `<dir>/<id>.json` más una carpeta `<dir>/<id>/` con sus
-capturas. Los elementos (`items`) son diccionarios con `kind`:
+Each conversation is `<dir>/<id>.json` plus a `<dir>/<id>/` directory with its
+captures. Items (`items`) are dictionaries with a `kind`:
 
     user        text, images: [{file, source}]
     assistant   text
@@ -10,7 +10,6 @@ capturas. Los elementos (`items`) son diccionarios con `kind`:
     error/note  text
 """
 
-import datetime
 import json
 import logging
 import os
@@ -19,12 +18,11 @@ import time
 import uuid
 from pathlib import Path
 
-from .prompts import QUICK_LABELS
-from .tools import tool_detail
+from ..claude.prompts import QUICK_LABELS
+from ..claude.tools import tool_detail
 
 log = logging.getLogger(__name__)
 FORMAT_VERSION = 1
-MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
 
 class Conversation:
@@ -38,8 +36,8 @@ class Conversation:
         self.title = data.get('title', '')
         self.created = data.get('created', now)
         self.updated = data.get('updated', now)
-        self.session_id = data.get('session_id')  # sesión de Claude Code (--resume)
-        self.workdir = data.get('workdir')        # carpeta donde vive esa sesión
+        self.session_id = data.get('session_id')  # Claude Code session (--resume)
+        self.workdir = data.get('workdir')        # directory where that session lives
         self.items = data.get('items', [])
 
     @property
@@ -56,7 +54,7 @@ class Conversation:
         return item
 
     def save(self, touch=True):
-        """Escribir a disco (de forma atómica). Las conversaciones vacías no se guardan."""
+        """Write to disk (atomically). Empty conversations are not saved."""
         if not self.items:
             return
         if touch:
@@ -68,7 +66,7 @@ class Conversation:
         os.replace(tmp, self.path)
 
     def save_image(self, png):
-        """Guardar una captura de la conversación; devuelve el nombre de archivo."""
+        """Store a capture of the conversation; returns the file name."""
         self.media_dir.mkdir(parents=True, exist_ok=True)
         name = f'{uuid.uuid4().hex[:12]}.png'
         (self.media_dir / name).write_bytes(png)
@@ -79,12 +77,12 @@ class Conversation:
         shutil.rmtree(self.media_dir, ignore_errors=True)
 
     def matches(self, query):
-        """¿Aparece query (en minúsculas) en el título o en algún texto?"""
+        """Does query (lowercase) appear in the title or in any text?"""
         return (not query or query in self.title.lower()
                 or any(query in (item.get('text') or '').lower() for item in self.items))
 
     def transcript(self, upto=None, limit=30000):
-        """La conversación como texto (sin imágenes), para retomarla en otra sesión."""
+        """The conversation as text (no images), to resume it in another session."""
         lines = []
         for item in self.items[:upto]:
             kind = item.get('kind')
@@ -101,7 +99,7 @@ class Conversation:
 
 
 class History:
-    """Las conversaciones guardadas en un directorio."""
+    """The conversations stored in a directory."""
 
     def __init__(self, directory):
         self.directory = Path(directory)
@@ -110,23 +108,23 @@ class History:
         return Conversation(self.directory)
 
     def clear(self):
-        """Borrar todas las conversaciones y sus capturas."""
+        """Delete every conversation and its captures."""
         for conversation in self.load_all():
             conversation.delete()
 
     def load_all(self):
-        """Todas, de la más reciente a la más vieja. Las que no se pueden leer se saltean."""
+        """All of them, newest first. Unreadable files are skipped."""
         conversations = []
         for path in self.directory.glob('*.json'):
             try:
                 conversations.append(Conversation(self.directory, json.loads(path.read_text())))
             except (OSError, ValueError) as error:
-                log.warning('no se pudo leer %s: %s', path, error)
+                log.warning('could not read %s: %s', path, error)
         return sorted(conversations, key=lambda c: c.updated, reverse=True)
 
 
 def conversation_title(text, attachments):
-    """Título a partir del primer mensaje: el texto, la acción rápida o la app capturada."""
+    """Title from the first message: the text, the quick action or the captured app."""
     source = attachments[0][1] if attachments else ''
     if text in QUICK_LABELS:
         return f'{QUICK_LABELS[text]} · {source or "captura"}'[:80]
@@ -134,17 +132,3 @@ def conversation_title(text, attachments):
     if line:
         return line[:80]
     return f'Captura de {source}'[:80] if source else 'Captura de pantalla'
-
-
-def when(timestamp, today=None):
-    """'Hoy 19:20', 'Ayer 08:05', '3 dic' o '3 dic 2025'."""
-    today = today or datetime.date.today()
-    day = datetime.date.fromtimestamp(timestamp)
-    hour = time.strftime('%H:%M', time.localtime(timestamp))
-    days = (today - day).days
-    if days == 0:
-        return f'Hoy {hour}'
-    if days == 1:
-        return f'Ayer {hour}'
-    label = f'{day.day} {MONTHS[day.month - 1]}'
-    return label if day.year == today.year else f'{label} {day.year}'

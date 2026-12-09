@@ -1,12 +1,12 @@
-"""Prueba de integración: la app real en un compositor headless, con el claude falso.
+"""Integration test: the real app in a headless compositor, with the fake claude.
 
-La corre tests/run_ui_check.sh (mutter --headless y un D-Bus propio); no toca la
-configuración ni el historial del usuario. Con SCREENSHOTS=<carpeta> guarda capturas.
+Run by tests/run_ui_check.sh (mutter --headless and a private D-Bus); it does not
+touch the user's configuration or history. With SCREENSHOTS=<dir> it saves screenshots.
 
-Recorre: captura adjunta → respuesta guardada → permiso → conversación nueva →
-reabrir (--resume) → sesión perdida (transcripción) → recargar del disco →
-preferencias → pedido de captura por D-Bus a una extensión simulada → fórmulas →
-cierre por inactividad y --resume.
+Covers: attached capture → stored reply → permission → new conversation →
+reopen (--resume) → lost session (transcript) → reload from disk →
+preferences → capture request over D-Bus to a mock extension → formulas →
+idle timeout and --resume.
 """
 
 import os
@@ -15,13 +15,14 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from claude_lens.app import LensApp  # noqa: I001 (fija versiones de gi)
-from claude_lens.capture import SHELL_BUS, SHELL_IFACE, SHELL_PATH
-from claude_lens.history import History
+from claude_lens.app import LensApp
+from claude_lens.conversation import History
+from claude_lens.desktop.capture import SHELL_BUS, SHELL_IFACE, SHELL_PATH
+from claude_lens.rendering.latex_image import renderer_available
 from claude_lens.ui.preferences import PreferencesDialog
-from claude_lens.latex import renderer_available
 from claude_lens.ui.widgets import AssistantMessage, MathBlock, PermissionCard
-from gi.repository import Adw, Gio, GdkPixbuf, GLib, Gtk
+
+from gi.repository import Adw, GdkPixbuf, Gio, GLib, Gtk
 
 HERE = Path(__file__).resolve().parent
 MISSING = '00000000-0000-0000-0000-000000000000'
@@ -50,8 +51,8 @@ def render(widget, name):
     snapshot = Gtk.Snapshot()
     Gtk.WidgetPaintable.new(widget).snapshot(snapshot, widget.get_width(), widget.get_height())
     node = snapshot.to_node()
-    if node is None:  # todavía sin dibujar
-        print(f'  (sin captura {name})')
+    if node is None:  # not drawn yet
+        print(f'  (no screenshot {name})')
         return
     texture = widget.get_native().get_renderer().render_texture(node, None)
     texture.save_to_png(str(Path(SCREENSHOTS) / name))
@@ -67,7 +68,7 @@ def items(win, kind):
 
 
 class FakeShell:
-    """La extensión de GNOME Shell, en su versión de prueba: cuenta los Capture()."""
+    """The GNOME Shell extension, test version: counts Capture() calls."""
 
     XML = f'<node><interface name="{SHELL_IFACE}"><method name="Capture"/></interface></node>'
 
@@ -82,9 +83,9 @@ class FakeShell:
         invocation.return_value(None)
 
 
-# Cada paso devuelve True cuando terminó; el runner espera a que la ventana no esté ocupada.
+# Each step returns True when done; the runner waits until the window is not busy.
 def step_capture(app, win):
-    print('Captura adjunta y respuesta')
+    print('Attached capture and reply')
     render(win, 'vacio.png')
     win.add_attachment(str(SHOT), 'Firefox — Error 502')
 
@@ -92,81 +93,82 @@ def step_capture(app, win):
 def step_send(app, win):
     render(win, 'adjunto.png')
     check(win.composer._placeholder.get_label() == win.composer.PLACEHOLDER_SHOT,
-          'con una captura adjunta, la redacción pregunta por la captura')
-    win.send('¿Qué es esto?')
-    check(win.chat._thinking.get_visible(), 'mientras espera, el chat muestra «Pensando…»')
+          'with a capture attached, the composer asks about it')
+    win.send('What is this?')
+    check(win.chat._thinking.get_visible(), 'while waiting, the chat shows the status inline')
 
 
 def step_capture_done(app, win):
     conv = win.conversation
     [user] = items(win, 'user')
-    check(items(win, 'assistant')[-1]['text'] == 'eco (1 imágenes): [Captura de pantalla de «Firefox — Error 502»] ¿Qué es esto?',
-          'Claude recibió la imagen y el origen de la captura')
-    check((conv.media_dir / user['images'][0]['file']).exists(), 'la captura quedó guardada en el historial')
-    check(conv.title == '¿Qué es esto?' and conv.session_id, 'título y sesión de Claude Code guardados')
-    check(len(win.history_panel) == 1, 'aparece en el panel de historial')
+    expected = 'echo (1 images): [Captura de pantalla de «Firefox — Error 502»] What is this?'
+    check(items(win, 'assistant')[-1]['text'] == expected,
+          'Claude received the image and its source')
+    check((conv.media_dir / user['images'][0]['file']).exists(), 'the capture was stored in the history')
+    check(conv.title == 'What is this?' and conv.session_id, 'title and Claude Code session stored')
+    check(len(win.history_panel) == 1, 'shown in the history panel')
     check(not win.chat._thinking.get_visible() and not win._title.get_subtitle(),
-          'al terminar no queda ningún indicador')
-    win.send('PERMISO')
+          'no indicator left after finishing')
+    win.send('PERMISSION')
 
 
 def step_permission(app, win):
     cards = [w for w in win.chat.children() if isinstance(w, PermissionCard) and w.pending]
     if not cards:
-        return False  # todavía no llegó el pedido
+        return False  # the request has not arrived yet
     render(win, 'permiso.png')
     cards[0].allow_button.emit('clicked')
     return True
 
 
 def step_permission_done(app, win):
-    print('Permiso')
-    check(items(win, 'assistant')[-1]['text'] == 'permitido', 'Claude recibió el permiso')
-    check(items(win, 'permission')[-1]['verdict'] == 'Permitido', 'el veredicto quedó guardado')
-    check(items(win, 'tool')[-1].get('output') == 'hecho', 'el resultado de la herramienta quedó guardado')
+    print('Permission')
+    check(items(win, 'assistant')[-1]['text'] == 'allowed', 'Claude received the permission')
+    check(items(win, 'permission')[-1]['verdict'] == 'Permitido', 'the verdict was stored')
+    check(items(win, 'tool')[-1].get('output') == 'hecho', 'the tool result was stored')
     app.first = win.conversation
-    print('Conversación nueva')
+    print('New conversation')
     win.new_conversation()
-    check(win.chat.get_visible_child_name() == 'empty', 'la vista queda vacía')
-    win.send('segunda')
+    check(win.chat.get_visible_child_name() == 'empty', 'the view is empty')
+    win.send('second')
 
 
 def step_reopen(app, win):
-    check(len(win.history_panel) == 2, 'hay dos conversaciones en el historial')
+    check(len(win.history_panel) == 2, 'two conversations in the history')
     app.second = win.conversation
-    print('Reabrir')
+    print('Reopen')
     win.open_conversation(app.first)
-    check(len(list(win.chat.children())) >= len(app.first.items) - 1, 'se muestran los mensajes guardados')
-    win.send('tercera')
+    check(len(list(win.chat.children())) >= len(app.first.items) - 1, 'stored messages are shown')
+    win.send('third')
 
 
 def step_reopen_done(app, win):
     argv = last_argv()
     check('--resume' in argv and argv[argv.index('--resume') + 1] == app.first.session_id,
-          'retomó la sesión de Claude Code con --resume')
-    print('Sesión perdida')
+          'resumed the Claude Code session with --resume')
+    print('Lost session')
     app.second.session_id = MISSING
     win.open_conversation(app.second)
-    win.send('cuarta')
+    win.send('fourth')
 
 
 def step_lost_done(app, win):
     reply = items(win, 'assistant')[-1]['text']
-    check(items(win, 'note')[-1]['text'].startswith('No encontré la sesión'), 'avisó que la sesión se perdió')
-    check('Contexto:' in reply and 'segunda' in reply and 'cuarta' in reply,
-          'siguió con la transcripción y el mensaje nuevo')
-    check(win.conversation.session_id not in (None, MISSING), 'guardó la sesión nueva')
-    print('Recargar del disco')
+    check(items(win, 'note')[-1]['text'].startswith('No encontré la sesión'), 'reported the lost session')
+    check('Contexto:' in reply and 'second' in reply and 'fourth' in reply,
+          'continued with the transcript and the new message')
+    check(win.conversation.session_id not in (None, MISSING), 'stored the new session')
+    print('Reload from disk')
     loaded = History(app.history_dir).load_all()
-    check([c.id for c in loaded] == [app.second.id, app.first.id], 'las dos, la más reciente primero')
-    check(loaded[1].items == app.first.items, 'con todos sus elementos')
+    check([c.id for c in loaded] == [app.second.id, app.first.id], 'both of them, newest first')
+    check(loaded[1].items == app.first.items, 'with all their items')
     render(win, 'chat.png')
     win.set_default_size(900, 720)
 
 
 def step_wide(app, win):
     render(win, 'historial.png')
-    print('Preferencias')
+    print('Preferences')
     app.prefs = PreferencesDialog(win)
     app.prefs.present(win)
 
@@ -181,15 +183,15 @@ def step_preferences(app, win):
 def step_preferences_done(app, win):
     import json
     saved = json.loads(Path(app.config_path).read_text())
-    check(saved['model'] == 'haiku' and 'Bash' in saved['auto_allow'], 'se guardó config.json')
-    win.send('quinta')
+    check(saved['model'] == 'haiku' and 'Bash' in saved['auto_allow'], 'config.json was saved')
+    win.send('fifth')
 
 
 def step_preferences_applied(app, win):
     argv = last_argv()
-    check(argv[argv.index('--model') + 1] == 'haiku', 'la sesión se reinició con el modelo nuevo')
-    check(argv[argv.index('--resume') + 1] == win.conversation.session_id, 'en la misma conversación')
-    print('Captura pedida desde la app')
+    check(argv[argv.index('--model') + 1] == 'haiku', 'the session restarted with the new model')
+    check(argv[argv.index('--resume') + 1] == win.conversation.session_id, 'in the same conversation')
+    print('Capture requested from the app')
     app.shell = FakeShell(app.get_dbus_connection())
     app.capture()
 
@@ -197,16 +199,16 @@ def step_preferences_applied(app, win):
 def step_capture_request(app, win):
     if not app.shell.calls:
         return False
-    check(not win.get_visible(), 'la ventana se ocultó para capturar')
-    check(app.shell.calls == 1, 'le pidió la captura a la extensión por D-Bus')
-    print('Fórmulas LaTeX')
+    check(not win.get_visible(), 'the window hid itself to capture')
+    check(app.shell.calls == 1, 'asked the extension for the capture over D-Bus')
+    print('LaTeX formulas')
     app.present()
     win.new_conversation()
     win.set_default_size(500, 720)
-    win.send('DECÍ:La velocidad media es:\n'
-             '$$v_{med} = \\frac{\\Delta x}{\\Delta t} = \\frac{x_f - x_i}{t_f - t_i}$$\n'
-             'donde $x_f$ y $x_i$ son las posiciones final e inicial. Por ejemplo:\n'
-             '$$v_{med} = \\frac{1000\\ \\text{m}}{5.90\\ \\text{s}} \\approx 169\\ \\text{m/s}$$')
+    win.send('SAY:The average velocity is:\n'
+             '$$v_{avg} = \\frac{\\Delta x}{\\Delta t} = \\frac{x_f - x_i}{t_f - t_i}$$\n'
+             'where $x_f$ and $x_i$ are the final and initial positions. For example:\n'
+             '$$v_{avg} = \\frac{1000\\ \\text{m}}{5.90\\ \\text{s}} \\approx 169\\ \\text{m/s}$$')
     return True
 
 
@@ -217,9 +219,9 @@ def math_blocks(win):
 
 def step_math(app, win):
     blocks = math_blocks(win)
-    check(len(blocks) == 2, 'las fórmulas en bloque se muestran aparte')
+    check(len(blocks) == 2, 'display formulas are shown separately')
     if renderer_available():
-        check(blocks and all(b.rendered for b in blocks), 'y se dibujan como imagen (matplotlib)')
+        check(blocks and all(b.rendered for b in blocks), 'and rendered as images (matplotlib)')
 
 
 def step_math_shot(app, win):
@@ -228,34 +230,34 @@ def step_math_shot(app, win):
     app.was_dark = style.get_dark()
     render(win, f'formula-{"oscuro" if app.was_dark else "claro"}.png')
     app.first_image = blocks[0]._lines.get_first_child() if blocks else None
-    # Pasar al tema contrario del que haya (el headless toma la preferencia del sistema).
+    # Switch to the opposite theme (headless follows the system preference).
     style.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT if app.was_dark else Adw.ColorScheme.FORCE_DARK)
 
 
 def step_math_theme(app, win):
     block = math_blocks(win)[0]
     check(block._lines.get_first_child() is not app.first_image,
-          'se vuelve a dibujar al cambiar entre modo claro y oscuro')
+          'redrawn when switching between light and dark')
     render(win, f'formula-{"claro" if app.was_dark else "oscuro"}.png')
-    print('Cierre por inactividad')
+    print('Idle timeout')
     win.config['idle_minutes'] = 0.005  # 300 ms
-    win.send('antes de la pausa')
+    win.send('before the pause')
 
 
 def step_idle(app, win):
-    if win.session.running():
-        return False  # todavía no se cerró
-    check(not items(win, 'error') and not items(win, 'note'), 'se cerró sin mostrar errores ni avisos')
-    check(not win.busy and not win._title.get_subtitle(), 'la ventana sigue lista')
+    if win.controller.session.running():
+        return False  # not closed yet
+    check(not items(win, 'error') and not items(win, 'note'), 'closed without errors or notes')
+    check(not win.busy and not win._title.get_subtitle(), 'the window is still ready')
     app.idle_session = win.conversation.session_id
-    win.send('HISTORIA')
+    win.send('HISTORY')
     return True
 
 
 def step_idle_resumed(app, win):
     argv = last_argv()
-    check(argv[argv.index('--resume') + 1] == app.idle_session, 'el mensaje siguiente retomó la sesión')
-    check(items(win, 'assistant')[-1]['text'].endswith('antes de la pausa'), 'con el contexto anterior')
+    check(argv[argv.index('--resume') + 1] == app.idle_session, 'the next message resumed the session')
+    check(items(win, 'assistant')[-1]['text'].endswith('before the pause'), 'with the previous context')
 
 
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
@@ -271,14 +273,14 @@ def runner(app):
     try:
         if STEPS[0](app, win) is False:
             return GLib.SOURCE_CONTINUE
-    except Exception:  # noqa: BLE001 - informar y terminar la prueba
+    except Exception:  # noqa: BLE001 - report and end the test
         traceback.print_exc()
         failures.append(STEPS[0].__name__)
         STEPS.clear()
     else:
         STEPS.pop(0)
     if not STEPS:
-        win.session.stop()
+        win.controller.session.stop()
         app.quit()
         return GLib.SOURCE_REMOVE
     return GLib.SOURCE_CONTINUE
@@ -286,14 +288,17 @@ def runner(app):
 
 def main():
     app = LensApp(config_path=TMP / 'config.json', history_dir=TMP / 'history', prestart=False)
-    app.connect('startup', lambda a: GLib.timeout_add(1000, lambda: GLib.timeout_add(300, runner, a) and False))
+    def start_steps(application):
+        GLib.timeout_add(1000, lambda: GLib.timeout_add(300, runner, application) and False)
+
+    app.connect('startup', start_steps)
 
     def give_up():
-        failures.append(f'se colgó en {STEPS[0].__name__ if STEPS else "?"}')
+        failures.append(f'hung at {STEPS[0].__name__ if STEPS else "?"}')
         app.quit()
     GLib.timeout_add_seconds(60, give_up)
     app.run(['claude-lens', '--show'])
-    print(f'\n{"FALLÓ: " + ", ".join(failures) if failures else "Todo OK"}')
+    print(f'\n{"FAILED: " + ", ".join(failures) if failures else "All OK"}')
     return 1 if failures else 0
 
 

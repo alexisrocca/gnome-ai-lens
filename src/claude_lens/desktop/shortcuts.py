@@ -1,4 +1,4 @@
-"""Atajos globales. Los registra la extensión de GNOME Shell y viven en su schema."""
+"""Global shortcuts. The GNOME Shell extension registers them and they live in its schema."""
 
 from pathlib import Path
 
@@ -6,7 +6,7 @@ from gi.repository import Gio, GLib
 
 EXTENSION_UUID = 'claude-lens@arocca.local'
 SCHEMA_ID = 'org.gnome.shell.extensions.claude-lens'
-# (clave del schema, descripción)
+# (schema key, description)
 SHORTCUTS = [
     ('capture-shortcut', 'Marcar zona de pantalla'),
     ('chat-shortcut', 'Mostrar u ocultar el chat'),
@@ -14,10 +14,10 @@ SHORTCUTS = [
 
 
 def extension_settings():
-    """Gio.Settings de la extensión, o None si no está instalada.
+    """The extension's Gio.Settings, or None if it is not installed.
 
-    Las extensiones traen el schema compilado en su propia carpeta; si no, se busca
-    en los schemas del sistema.
+    Extensions ship their compiled schema in their own directory; otherwise the
+    system schemas are searched.
     """
     default = Gio.SettingsSchemaSource.get_default()
     for base in (GLib.get_user_data_dir(), *GLib.get_system_data_dirs()):

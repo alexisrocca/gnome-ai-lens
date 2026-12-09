@@ -1,113 +1,130 @@
 # Claude Lens
 
-Marcás una zona de la pantalla y le preguntás a Claude, desde GNOME. Funciona
-sobre tu sesión de Claude Code (`claude -p`): no hace falta una API key, usa tu plan.
+[![CI](https://github.com/alexisrocca/claude-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/alexisrocca/claude-lens/actions/workflows/ci.yml)
 
-- **Super+Shift+A**: marcar una zona. Arrastrá para elegir un rectángulo, o hacé
-  un clic para mandar la ventana entera. Esc cancela.
-- **Super+Shift+C**: mostrar u ocultar el chat.
-- Ícono en el panel: marcar zona, abrir chat, nueva conversación.
+Claude Lens permite seleccionar una zona de la pantalla en GNOME y consultar a Claude
+sobre su contenido. Funciona sobre la sesión de Claude Code del usuario (`claude -p`),
+por lo que no requiere una clave de API: utiliza el plan contratado.
 
-Podés juntar varias capturas antes de enviar o arrastrar imágenes a la ventana.
-*Explicar / Traducir / Extraer texto / Resolver* mandan la captura con ese pedido.
-Cerrar la ventana solo la oculta: la app queda en segundo plano y arranca con la sesión.
-Claude Code se precarga para que la primera respuesta no espere, y se cierra solo después
-de 10 minutos sin uso (configurable en Preferencias) para no ocupar memoria; el mensaje
-siguiente lo vuelve a abrir con `--resume`, con el mismo contexto.
+## Uso
 
-| Atajo en la ventana | |
+| Atajo global | Acción |
 |---|---|
-| Ctrl+N | conversación nueva |
-| F9 | historial |
-| Ctrl+, | preferencias |
-| Ctrl+Shift+A | marcar zona |
-| Esc | ocultar |
+| Super+Shift+A | Seleccionar una zona. Arrastrar define un rectángulo; un clic envía la ventana completa. Esc cancela. |
+| Super+Shift+C | Mostrar u ocultar el chat. |
+
+El ícono del panel ofrece las mismas acciones y la opción de iniciar una conversación nueva.
+
+- Es posible adjuntar varias capturas antes de enviar, o arrastrar imágenes a la ventana.
+- Las acciones rápidas *Explicar*, *Traducir*, *Extraer texto* y *Resolver* envían la
+  captura con la consulta correspondiente.
+- Cerrar la ventana solo la oculta: la aplicación permanece en segundo plano y se inicia
+  junto con la sesión.
+- Claude Code se inicia por anticipado para que la primera respuesta no demore. Tras 10
+  minutos sin uso (valor configurable en Preferencias) se cierra para liberar memoria; el
+  mensaje siguiente lo vuelve a abrir con `--resume` y conserva el contexto.
+
+| Atajo en la ventana | Acción |
+|---|---|
+| Ctrl+N | Nueva conversación |
+| F9 | Historial |
+| Ctrl+, | Preferencias |
+| Ctrl+Shift+A | Seleccionar una zona |
+| Esc | Ocultar la ventana |
 
 ## Fórmulas
 
-Las fórmulas LaTeX en su propia línea (`$$…$$`, `\[…\]`, `\begin{aligned}…`) se
-dibujan como en LaTeX, con el color del tema, si está `python-matplotlib`
-(usa su mathtext: no hace falta TeX). Dentro del texto (`$…$`, `\(…\)`) se muestran
-como texto con subíndices y símbolos: *x*<sub>f</sub>, Δ*t*, √2. El botón de cada
-fórmula copia su LaTeX.
+Las fórmulas LaTeX en una línea propia (`$$…$$`, `\[…\]`, `\begin{aligned}…`) se dibujan
+con la tipografía de LaTeX y el color del tema cuando `python-matplotlib` está instalado
+(se utiliza su motor mathtext; no se requiere una instalación de TeX). Las fórmulas dentro
+del texto (`$…$`, `\(…\)`) se muestran como texto con subíndices y símbolos:
+*x*<sub>f</sub>, Δ*t*, √2. Cada fórmula incluye un botón para copiar su código LaTeX.
 
-## Qué puede hacer Claude
+## Permisos
 
-Lee archivos, busca en la web y ejecuta comandos. Lo que modifica algo (comandos,
-editar o crear archivos) aparece como una tarjeta con **Permitir / Permitir
-siempre / Denegar**; si la ventana está oculta, llega una notificación.
-*Permitir siempre* vale solo para esa conversación. En **Preferencias → Sin pedir
-permiso** elegís qué corre sin preguntar.
+Claude puede leer archivos, buscar en la web y ejecutar comandos. Toda acción que
+modifique el sistema (ejecutar comandos, editar o crear archivos) se presenta como una
+tarjeta con las opciones **Permitir**, **Permitir siempre** y **Denegar**; si la ventana
+está oculta, se envía una notificación. *Permitir siempre* tiene efecto únicamente durante
+la conversación en curso. En **Preferencias → Sin pedir permiso** se definen las
+herramientas que se ejecutan sin confirmación.
 
 ## Historial
 
-Cada conversación se guarda sola, con sus capturas, en
-`~/.local/share/claude-lens/history/`. **F9** abre el historial: buscar, reabrir o borrar.
+Cada conversación se guarda automáticamente, junto con sus capturas, en
+`~/.local/share/claude-lens/history/`. **F9** abre el historial, donde es posible buscar,
+reabrir o eliminar conversaciones.
 
-Al reabrir una conversación Claude retoma el contexto completo (`claude --resume`).
-Si Claude Code ya no tiene esa sesión (la borraste o cambiaste la carpeta de trabajo),
-sigue en una nueva con la transcripción guardada, solo texto.
+Al reabrir una conversación, Claude retoma el contexto completo (`claude --resume`). Si
+Claude Code ya no dispone de esa sesión (porque fue eliminada o porque cambió la carpeta
+de trabajo), la conversación continúa en una sesión nueva a partir de la transcripción
+guardada, que incluye solo texto.
 
-## Instalar
+## Instalación
 
-Requisitos: GNOME 49–51, Claude Code instalado y logueado, `python-gobject`, `gtk4`
-y `libadwaita`. Opcional: `python-matplotlib`, para dibujar las fórmulas LaTeX.
+Requisitos: GNOME 49 a 51, Claude Code instalado y con la sesión iniciada,
+`python-gobject`, `gtk4` y `libadwaita`. Opcional: `python-matplotlib`, para dibujar las
+fórmulas LaTeX.
 
 ```sh
-./install.sh               # en tu usuario (~/.local), sin sudo
-./install.sh --uninstall   # quedan la configuración y el historial
+./install.sh               # instalación para el usuario actual (~/.local), sin sudo
+./install.sh --uninstall   # desinstalación; se conservan la configuración y el historial
 ```
 
-En Wayland, GNOME Shell carga una extensión nueva recién al volver a iniciar sesión.
+En Wayland, GNOME Shell carga una extensión nueva recién al iniciar sesión nuevamente.
 
-**Arch / CachyOS:** `packaging/arch/PKGBUILD` arma el paquete del sistema (después
-cada usuario activa la extensión con `gnome-extensions enable claude-lens@arocca.local`).
-No mezcles las dos instalaciones: la de usuario tiene prioridad.
+**Arch / CachyOS:** `packaging/arch/PKGBUILD` genera el paquete del sistema. Luego, cada
+usuario debe activar la extensión con `gnome-extensions enable claude-lens@arocca.local`.
+No se recomienda combinar ambas instalaciones: la instalación de usuario tiene prioridad.
 
 ## Preferencias
 
-Menú ⋮ → Preferencias (Ctrl+,): modelo, carpeta de trabajo, servidores MCP, tamaño
-de las capturas, qué corre sin pedir permiso, atajos globales y el historial. Se
-guardan en `~/.config/claude-lens/config.json` y se aplican desde el próximo mensaje.
+Menú ⋮ → Preferencias (Ctrl+,): modelo, carpeta de trabajo, servidores MCP, tamaño de las
+capturas, cierre por inactividad, herramientas que no requieren permiso, atajos globales e
+historial. La configuración se guarda en `~/.config/claude-lens/config.json` y se aplica a
+partir del mensaje siguiente.
 
-`CLAUDE_LENS_DEBUG=1 claude-lens` muestra el detalle de lo que pasa con Claude Code.
+La variable `CLAUDE_LENS_DEBUG=1` habilita el registro detallado de la comunicación con
+Claude Code.
 
 ## Desarrollo
 
 ```
-src/claude_lens/      la app (Python, GTK 4 + libadwaita)
-  app.py              instancia única, línea de comandos, acciones, notificaciones
-  claude.py           el proceso `claude -p` y su protocolo stream-json
-  history.py          conversaciones en disco
-  config.py           rutas y config.json · prompts.py textos para Claude
-  markdown.py latex.py tools.py images.py capture.py shortcuts.py
-  ui/                 window, chat_view, composer, history_panel, preferences, widgets
-extension/            extensión de GNOME Shell (GJS): atajos, panel y captura
-tests/                unittest + pruebas headless
-packaging/arch/       PKGBUILD
+src/claude_lens/
+  app.py          instancia única, línea de comandos y acciones
+  config.py       rutas y config.json
+  claude/         Claude Code: comando, protocolo stream-json, proceso y prompts
+  conversation/   historial en disco y controlador de la conversación
+  rendering/      Markdown y LaTeX
+  desktop/        capturas, atajos e imágenes
+  ui/             ventana y widgets (GTK 4 + libadwaita)
+extension/        extensión de GNOME Shell: capture.js, launcher.js, indicator.js
+tests/            pruebas unitarias y pruebas headless
+docs/             ARCHITECTURE.md: diseño y responsabilidades de cada módulo
 ```
 
 ```sh
-make test     # unitarias + interfaz + extensión, todo headless (mutter y gnome-shell aislados)
-make lint     # compilación, schema, JS, .desktop; ruff y shellcheck si están
-make check    # las dos
+make test     # pruebas unitarias, de interfaz y de la extensión, todas headless
+make lint     # ruff, shellcheck, JavaScript, schema y archivos .desktop
+make check    # ambas
 ```
 
-Las pruebas usan `tests/fake_claude.py`, una imitación del protocolo de Claude Code:
-no gastan tu plan ni tocan tu configuración o tu historial. `make ui` también puede
-guardar capturas: `SCREENSHOTS=/tmp/shots make ui`.
+Las pruebas utilizan `tests/fake_claude.py`, una imitación del protocolo de Claude Code:
+no consumen el plan ni modifican la configuración o el historial del usuario. La prueba
+de interfaz puede guardar capturas de pantalla: `SCREENSHOTS=/tmp/shots make ui`.
 
-Cómo encaja: la extensión captura la zona (en Wayland una app común no puede) y
-ejecuta `claude-lens --image <png>`; GApplication se lo pasa a la instancia que ya
-corre. El botón de captura de la app le pide la captura a la extensión por D-Bus
-(`local.arocca.ClaudeLensShell.Capture`) y, si no está, usa el portal de GNOME.
+El código, los comentarios y los mensajes de commit se escriben en inglés; la
+documentación y la interfaz, en español. El diseño completo, con el diagrama de módulos y
+el recorrido de un mensaje, se describe en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Los cambios de cada versión se registran en [CHANGELOG.md](CHANGELOG.md).
 
-### Límites conocidos
+### Limitaciones conocidas
 
-- La selección de zona usa `SelectArea` de GNOME Shell, que no es API pública: una
-  versión nueva de GNOME puede romperla (por eso `shell-version` es 49–51).
-- Los permisos usan `--permission-prompt-tool stdio`, el protocolo que usa el SDK de
-  agentes de Claude Code; no está documentado como interfaz estable.
+- La selección de zona utiliza `SelectArea` de GNOME Shell, que no es una API pública:
+  una versión nueva de GNOME podría modificarla (por ese motivo `shell-version` se limita
+  a 49–51).
+- Los permisos utilizan `--permission-prompt-tool stdio`, el protocolo del SDK de agentes
+  de Claude Code, que no está documentado como interfaz estable.
 
 ## Licencia
 

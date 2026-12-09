@@ -1,8 +1,8 @@
-"""Claude Lens: marcá algo en pantalla y preguntale a Claude, desde GNOME.
+"""Claude Lens: select something on screen and ask Claude about it, from GNOME.
 
-La app vive en segundo plano y conversa con un proceso `claude -p` (Claude Code)
-en modo stream-json. La extensión de GNOME Shell captura la zona marcada y se la
-pasa con `claude-lens --image <png>`.
+The app runs in the background and talks to a `claude -p` process (Claude Code)
+in stream-json mode. The GNOME Shell extension captures the selected area and
+hands it over with `claude-lens --image <png>`.
 """
 
 import gi

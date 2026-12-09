@@ -1,7 +1,7 @@
-"""Preferencias: modelo, permisos, capturas, atajos e historial.
+"""Preferences: model, permissions, captures, shortcuts and history.
 
-Los cambios se guardan en config.json al momento y se aplican desde el próximo
-mensaje (la sesión de Claude Code se reinicia retomando la misma conversación).
+Changes are saved to config.json immediately and apply from the next message
+(the Claude Code session restarts, resuming the same conversation).
 """
 
 import os
@@ -9,11 +9,11 @@ import os
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..config import save_config
-from ..shortcuts import SHORTCUTS, extension_settings
+from ..desktop.shortcuts import SHORTCUTS, extension_settings
 
 MODELS = [(None, 'El de Claude Code'), ('opus', 'Opus'), ('sonnet', 'Sonnet'), ('haiku', 'Haiku')]
 
-# (herramientas de Claude Code, título, subtítulo, peligrosa)
+# (Claude Code tools, title, subtitle, dangerous)
 TOOL_GROUPS = [
     (['Read'], 'Leer archivos', None, False),
     (['Glob', 'Grep'], 'Buscar en archivos', None, False),
@@ -32,7 +32,7 @@ def home_short(path):
 
 
 class ShortcutDialog(Adw.Dialog):
-    """Captura una combinación de teclas. Esc cancela, Retroceso desactiva el atajo."""
+    """Captures a key combination. Esc cancels, Backspace disables the shortcut."""
 
     def __init__(self, title, on_set):
         super().__init__(title=title, content_width=380)
@@ -75,7 +75,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self.add(page)
         self.connect('closed', self._on_closed)
 
-    # --- grupos
+    # --- groups
 
     def _claude_group(self):
         group = Adw.PreferencesGroup(title='Claude',
@@ -167,7 +167,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         group.add(clear)
         return group
 
-    # --- cambios
+    # --- changes
 
     def _set(self, key, value):
         if self._config.get(key) != value:
@@ -176,7 +176,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
             save_config(self._config, self._window.config_path)
 
     def _set_idle(self, minutes):
-        """No hace falta reiniciar Claude Code: el tiempo nuevo vale desde el próximo turno."""
+        """No restart needed: the new timeout applies from the next turn."""
         changed = self._changed
         self._set('idle_minutes', minutes)
         self._changed = changed
@@ -198,7 +198,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
             try:
                 folder = dlg.select_folder_finish(result)
             except GLib.Error:
-                return  # cancelado
+                return  # cancelled
             path = home_short(folder.get_path())
             self._workdir.set_subtitle(path)
             self._set('workdir', path)
@@ -224,7 +224,6 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self._window.reload_history()
 
     def _on_closed(self, _dialog):
-        window = self._window
-        if self._changed and not window.busy:
-            # Reiniciar Claude Code con la configuración nueva, en la misma conversación.
-            window.session.reset(window.conversation.session_id, window.conversation.workdir)
+        if self._changed:
+            # Claude Code reads its settings at startup: restart it in the same conversation.
+            self._window.controller.restart_session()

@@ -1,13 +1,13 @@
-"""Zona de redacción: capturas adjuntas, acciones rápidas, texto y enviar/detener."""
+"""Compose area: attached captures, quick actions, text and send/stop."""
 
 from gi.repository import Gdk, GObject, Gtk
 
-from ..prompts import QUICK_ACTIONS
+from ..claude.prompts import QUICK_ACTIONS
 from .widgets import Attachment
 
 
 class Composer(Gtk.Box):
-    """Señales: submit(pedido) al enviar (pedido = '' o el de una acción rápida); stop()."""
+    """Signals: submit(request) on send (request = '' or a quick action's); stop()."""
 
     __gsignals__ = {
         'submit': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
@@ -45,7 +45,7 @@ class Composer(Gtk.Box):
                                 css_classes=['dim-label'])
         self._input.get_buffer().connect(
             'changed', lambda b: placeholder.set_visible(b.get_char_count() == 0))
-        # EXTERNAL: desplaza sin reservar alto para una barra de scroll.
+        # EXTERNAL: scrolls without reserving height for a scrollbar.
         input_scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
                                             vscrollbar_policy=Gtk.PolicyType.EXTERNAL,
                                             propagate_natural_height=True,
@@ -78,7 +78,7 @@ class Composer(Gtk.Box):
         self._sync_attachments()
 
     def take(self, prompt=''):
-        """(texto, [(ruta, origen)]) para enviar, vaciando la redacción; None si no hay nada."""
+        """(text, [(path, source)]) to send, clearing the composer; None if there is nothing."""
         buffer = self._input.get_buffer()
         typed = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).strip()
         text = '\n\n'.join(t for t in (prompt, typed) if t)

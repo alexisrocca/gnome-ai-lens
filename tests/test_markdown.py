@@ -1,16 +1,17 @@
 import re
 import unittest
 
-from claude_lens.markdown import inline_markup, markdown_blocks, text_markup  # noqa: I001 (fija versiones de gi)
+from claude_lens.rendering.markdown import inline_markup, markdown_blocks, text_markup
+
 from gi.repository import Pango
 
 
 def assert_valid_markup(test, markup):
-    # Gtk.Label resuelve <a>; Pango solo valida el resto.
+    # Gtk.Label handles <a>; Pango only validates the rest.
     try:
         Pango.parse_markup(re.sub(r'</?a\b[^>]*>', '', markup), -1, '\u0000')
-    except Exception as error:  # noqa: BLE001 - mostrar el markup que falló
-        test.fail(f'markup inválido {markup!r}: {error}')
+    except Exception as error:  # noqa: BLE001 - show the markup that failed
+        test.fail(f'invalid markup {markup!r}: {error}')
 
 
 class InlineMarkupTest(unittest.TestCase):

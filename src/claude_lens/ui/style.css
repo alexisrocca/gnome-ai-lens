@@ -29,7 +29,7 @@
   padding: 0;
 }
 
-/* Botones secundarios que aparecen al pasar el mouse (o al llegar con el teclado). */
+/* Secondary buttons revealed on hover (or on keyboard focus). */
 .reveal {
   opacity: 0;
   transition: opacity 120ms ease-out;

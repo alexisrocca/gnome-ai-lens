@@ -1,12 +1,10 @@
-"""Capturas: achicarlas y convertirlas en bloques de imagen para Claude."""
-
-import base64
+"""Captures: read and downscale them before sending."""
 
 from gi.repository import GdkPixbuf
 
 
 def image_png(path, max_side):
-    """La imagen como PNG, achicada si algún lado pasa de max_side píxeles."""
+    """The image as PNG, downscaled if any side exceeds max_side pixels."""
     pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(path))
     width, height = pixbuf.get_width(), pixbuf.get_height()
     if max(width, height) > max_side:
@@ -15,9 +13,3 @@ def image_png(path, max_side):
                                      GdkPixbuf.InterpType.BILINEAR)
     _ok, data = pixbuf.save_to_bufferv('png', [], [])
     return data
-
-
-def image_block(png):
-    return {'type': 'image',
-            'source': {'type': 'base64', 'media_type': 'image/png',
-                       'data': base64.b64encode(png).decode()}}

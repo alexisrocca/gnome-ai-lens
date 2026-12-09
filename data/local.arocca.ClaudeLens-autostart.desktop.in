@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Claude Lens
-Comment=Deja Claude Lens listo en segundo plano
+Comment=Mantiene Claude Lens disponible en segundo plano
 Exec=@BINDIR@/claude-lens --background
 Icon=local.arocca.ClaudeLens
 Terminal=false

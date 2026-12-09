@@ -1,8 +1,8 @@
-"""Pedir una captura de pantalla.
+"""Request a screen capture.
 
-En Wayland una app no puede capturar la pantalla por su cuenta. Primero se le
-pide a la extensión de GNOME Shell (el mismo selector que el atajo); si no está,
-se usa el portal de capturas de GNOME, que muestra su propio diálogo.
+On Wayland an app cannot capture the screen by itself. The GNOME Shell extension
+is asked first (the same selector as the shortcut); if it is not available, the
+GNOME screenshot portal is used, which shows its own dialog.
 """
 
 import uuid
@@ -15,7 +15,7 @@ SHELL_IFACE = 'local.arocca.ClaudeLensShell'
 
 
 def shell_capture(bus, on_unavailable):
-    """Pedirle la captura a la extensión. Ella lanza `claude-lens --image` con el resultado."""
+    """Ask the extension for a capture. It launches `claude-lens --image` with the result."""
     def done(conn, result):
         try:
             conn.call_finish(result)
@@ -27,7 +27,7 @@ def shell_capture(bus, on_unavailable):
 
 
 def portal_capture(bus, on_done):
-    """Captura interactiva por xdg-desktop-portal; on_done(ruta o None)."""
+    """Interactive capture through xdg-desktop-portal; on_done(path or None)."""
     token = 'claudelens' + uuid.uuid4().hex[:8]
     sender = bus.get_unique_name()[1:].replace('.', '_')
     request_path = f'/org/freedesktop/portal/desktop/request/{sender}/{token}'
@@ -39,7 +39,7 @@ def portal_capture(bus, on_done):
         uri = results.get('uri') if code == 0 else None
         on_done(Gio.File.new_for_uri(uri).get_path() if uri else None)
 
-    # Suscribirse antes de llamar, para no perder la respuesta.
+    # Subscribe before calling so the response is not missed.
     subscription.append(bus.signal_subscribe(
         'org.freedesktop.portal.Desktop', 'org.freedesktop.portal.Request', 'Response',
         request_path, None, Gio.DBusSignalFlags.NONE, on_response))

@@ -1,1 +1,1 @@
-"""Interfaz GTK 4 / libadwaita."""
+"""GTK 4 / libadwaita user interface."""

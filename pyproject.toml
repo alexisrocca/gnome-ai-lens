@@ -1,7 +1,15 @@
-# Solo configuración de herramientas: la app se instala con `make install`.
+# Tool configuration only: the app is installed with `make install`.
 [tool.ruff]
 line-length = 110
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "B"]
+select = ["E", "F", "W", "B", "I", "UP", "SIM", "C4", "RET", "PIE"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["claude_lens"]
+# gi.repository goes after claude_lens: the package pins the GTK versions (gi.require_version).
+section-order = ["future", "standard-library", "third-party", "first-party", "gi", "local-folder"]
+
+[tool.ruff.lint.isort.sections]
+gi = ["gi"]
