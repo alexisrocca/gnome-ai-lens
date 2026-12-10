@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.6.0
 
 - Integración con **ChatGPT** mediante Codex CLI (`codex app-server`), con la cuenta de
   ChatGPT del usuario y sin clave de API. Un selector en la barra inferior elige el
