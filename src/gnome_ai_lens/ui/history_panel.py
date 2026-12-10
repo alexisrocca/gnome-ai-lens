@@ -64,7 +64,8 @@ class HistoryPanel(Adw.Bin):
         content.append(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True,
                                           child=self._list))
         view = Adw.ToolbarView(content=content)  # ToolbarView is final: it goes inside
-        view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title='Historial')))
+        self.header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title='Historial'))
+        view.add_top_bar(self.header)
         self.set_child(view)
 
     def __len__(self):

@@ -119,7 +119,7 @@ class LensApp(Adw.Application):
     def present(self):
         """Show the chat in its window (taking it back from the immersive view)."""
         if self.immersive_shown:
-            self.immersive.hide_now()
+            self.immersive.set_visible(False)
         self.window.present()
         self.window.focus_input()
 
@@ -158,7 +158,7 @@ class LensApp(Adw.Application):
         or, if missing, the portal); then the chat comes back where it was."""
         self._capture_to_immersive = self.immersive_shown
         if self.immersive_shown:
-            self.immersive.hide_now()
+            self.immersive.set_visible(False)
         self.window.set_visible(False)
         bus = self.get_dbus_connection()
 

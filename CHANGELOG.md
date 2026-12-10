@@ -4,9 +4,11 @@
 
 - **Vista inmersiva** (Super+Shift+C): el chat completo en el borde derecho de la
   pantalla, sobre un degradado oscuro y con cada parte de la conversación en un globo.
-  Entra con un fundido que se desliza desde el borde y los globos aparecen uno tras
-  otro; el historial se abre desde la derecha, también en globos. Conserva todas las
-  funciones de la ventana y no se puede arrastrar. Continúa
+  Entra deslizándose desde fuera del borde derecho y sale de la misma forma; los globos
+  aparecen uno tras otro, desde el último mensaje hacia arriba. El historial se abre
+  desde la derecha, también en globos. En pantallas de 1600 px de ancho o más, el chat
+  ocupa 560 px. Conserva todas las funciones de la ventana y no se puede arrastrar.
+  Continúa
   la conversación abierta o cerrada hace menos de 30 minutos; en caso contrario, empieza
   una nueva. Con el chat al frente, el atajo lo oculta, como antes.
 - **Campo de texto:** su altura se recalcula cuando el texto termina de distribuirse en

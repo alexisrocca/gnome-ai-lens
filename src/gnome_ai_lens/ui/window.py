@@ -72,6 +72,7 @@ class LensWindow(Adw.ApplicationWindow):
         self.history_panel.connect('open', lambda p, conv: self.open_conversation(conv))
         self.history_panel.connect('delete', lambda p, conv: self.delete_conversation(conv))
         self.history_panel.set_conversations(history.load_all())
+        self._conversation_shown = []  # callbacks (connect_conversation_shown)
         self._build()
         self.controller = ConversationController(config, history, self)
         self.hidden_at = float('-inf')  # when the window was last hidden (monotonic)
@@ -98,7 +99,7 @@ class LensWindow(Adw.ApplicationWindow):
         header.pack_end(Gtk.MenuButton(icon_name='open-menu-symbolic', menu_model=menu,
                                        tooltip_text='Menú'))
         # Only in the immersive view: back to the window.
-        self._to_window = Gtk.Button(icon_name='window-maximize-symbolic', action_name='app.show',
+        self._to_window = Gtk.Button(icon_name='adw-external-link-symbolic', action_name='app.show',
                                      tooltip_text='Abrir en una ventana', visible=False)
         header.pack_end(self._to_window)
         self._header = header
@@ -225,7 +226,11 @@ class LensWindow(Adw.ApplicationWindow):
         self._header.remove(self._sidebar_button)
         self._header.pack_end(self._sidebar_button)
         self._header.set_decoration_layout(':close')
+        self.history_panel.header.set_decoration_layout(':close')  # not a window of its own
         self._to_window.set_visible(True)
+        # Conversations come and go at once there (the view pops their bubbles in).
+        self.chat.set_transition_type(Gtk.StackTransitionType.NONE)
+        self.chat.stay_at_end()  # it reflows to the view's width: no scrolling to be seen
 
     def take_content_back(self):
         self._toasts.get_parent().set_child(None)
@@ -236,16 +241,27 @@ class LensWindow(Adw.ApplicationWindow):
             self._header.remove(button)
             self._header.pack_start(button)
         self._header.set_decoration_layout(None)
+        self.history_panel.header.set_decoration_layout(None)
         self._to_window.set_visible(False)
+        self.chat.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.chat.stay_at_end()
 
     @property
     def history_shown(self):
         return self._split.get_show_sidebar()
 
     def bubbles(self, count=6):
-        """The latest parts of the conversation (or its empty page), oldest first: what
-        the immersive view pops in."""
-        return self.chat.latest(count)
+        """The latest parts of the conversation (or its empty page), the latest first:
+        what the immersive view pops in, from the bottom up."""
+        return self.chat.latest(count)[::-1]
+
+    def connect_history_shown(self, callback):
+        """Call callback() when the history is shown or hidden."""
+        self._split.connect('notify::show-sidebar', lambda *a: callback())
+
+    def connect_conversation_shown(self, callback):
+        """Call callback() when another conversation (or a new one) takes the chat."""
+        self._conversation_shown.append(callback)
 
     # --- actions (used by the app, shortcuts and panels)
 
@@ -497,6 +513,8 @@ class LensWindow(Adw.ApplicationWindow):
             self.close_search()
         self._cards.clear()
         self.chat.show_items(conversation.items, conversation.media_dir)
+        for callback in self._conversation_shown:
+            callback()
         self._title.set_title(conversation.title or APP_TITLE)
         if conversation.items:
             self.history_panel.select(conversation)

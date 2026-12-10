@@ -826,13 +826,15 @@ def step_immersive_open(app, win):
     win.open_conversation(app.first)
     win.set_visible(False)
     app.toggle_immersive()
+    check(win.chat.last().has_css_class('pop-0') and not win.chat.last().has_css_class('pop-now'),
+          'its bubbles pop in from the latest one up, once it has slid in')
     return True
 
 
 def step_immersive_shown(app, win):
     from gnome_ai_lens.ui.immersive import IMMERSIVE_TITLE
     view = app.immersive
-    app.immersive_ticks = getattr(app, 'immersive_ticks', 0) + view.shown
+    app.immersive_ticks = getattr(app, 'immersive_ticks', 0) + view.get_mapped()
     if app.immersive_ticks < 3:
         return False  # still sliding in
     check(view.get_title() == IMMERSIVE_TITLE, 'the shortcut opens the immersive view, found by its title')
@@ -840,6 +842,9 @@ def step_immersive_shown(app, win):
           and win.status_bar.get_root() is view, 'with the whole chat in it')
     check(win.conversation is app.first, 'continuing the conversation closed a moment ago')
     check(view.get_focus() is win.composer.input_view, 'with the text box focused')
+    adj = win.chat._adj
+    check(not win.chat.animating and adj.get_value() + adj.get_page_size() >= adj.get_upper() - 1,
+          'at the end of the conversation, with no scrolling to be seen')
     check(view.activate_action('win.search', None) and win._search_bar.get_search_mode(),
           "the window's actions work from it")
     win.close_search()
@@ -852,7 +857,14 @@ def step_immersive_shown(app, win):
     win.toggle_history()
     check(win._split.get_show_sidebar() and win.history_panel.first_rows(1)
           and win.history_panel.first_rows(1)[0].has_css_class('pop'), 'and it pops its conversations in')
+    check(win.history_panel.header.get_decoration_layout() == ':close',
+          'its header only closes the view')
     win.toggle_history()
+    win.open_conversation(app.second)
+    check(win.chat.get_transition_type() == Gtk.StackTransitionType.NONE
+          and win.chat.last().has_css_class('pop-now'),
+          'a conversation opened there replaces the shown one at once, popping its bubbles in')
+    win.open_conversation(app.first)
     print(f'  (immersive view {view.get_width()}×{view.get_height()})')
     win.composer.set_text(IMMERSIVE_SAY)
     win.composer.emit('submit', '')
@@ -867,16 +879,16 @@ def step_immersive_sent(app, win):
           and win.conversation.items[-1]['kind'] == 'assistant', 'and the reply arrives there')
     render(view, 'inmersiva.png', app_backdrop())
     view.close()
-    check(view.get_visible(), 'closing slides it out first')
+    check(not view.get_visible(), 'closing hides it at once (GNOME Shell slides it out)')
     return True
 
 
 def step_immersive_closed(app, win):
-    view = app.immersive
-    if view.get_visible():
-        return False  # still sliding out
     check(win.chat.get_root() is win and not win.get_visible()
-          and win._split.get_sidebar_position() == Gtk.PackType.START, 'then the window gets the chat back')
+          and win._split.get_sidebar_position() == Gtk.PackType.START
+          and win.history_panel.header.get_decoration_layout() is None
+          and win.chat.get_transition_type() == Gtk.StackTransitionType.CROSSFADE,
+          'then the window gets the chat back, as it was')
     win.hidden_at -= 31 * 60
     app.toggle_immersive()
     return True
@@ -884,7 +896,7 @@ def step_immersive_closed(app, win):
 
 def step_immersive_new(app, win):
     view = app.immersive
-    if not view.shown:
+    if not view.get_mapped():
         return False
     check(win.conversation is not app.first and not win.conversation.items,
           'long after closing the chat, it opens with a new conversation')

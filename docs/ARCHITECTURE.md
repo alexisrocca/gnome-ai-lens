@@ -70,17 +70,23 @@ La extensión sigue el mismo criterio: `capture.js` (selección y captura de la 
 `windows.js` (lista de ventanas abiertas y captura de una ventana o de la pantalla),
 `launcher.js` (ejecución de la aplicación con un token de activación), `immersive.js`
 (ubicación de la vista inmersiva contra el borde derecho y a la altura de la pantalla, que
-una aplicación de Wayland no puede fijar por sí misma, y su animación de entrada; la
+una aplicación de Wayland no puede fijar por sí misma, y sus animaciones de entrada y
+salida; la
 reconoce por el identificador de la aplicación y el título de la ventana), `indicator.js`
 (ícono y menú del panel) y `extension.js`, que únicamente los conecta.
 
 En GNOME 51, `immersive.js` fija la posición y el tamaño de la vista inmersiva con la
 señal `configure` de `MetaWindow`, antes de que se dibuje el primer cuadro, de modo que la
 ventana nace en su lugar; en GNOME 49 y 50 la ubica cuando se muestra. Reemplaza el efecto
-de apertura del gestor de ventanas (`Main.wm.skipNextEffect`) por un fundido con
-desplazamiento que dibuja el compositor sobre el actor de la ventana, independiente de la
-velocidad de dibujo de la aplicación; la aplicación solo anima la aparición de los globos y
-la salida. El mismo enfoque utiliza la extensión ddterm.
+de apertura del gestor de ventanas (`Main.wm.skipNextEffect`) por un deslizamiento desde
+fuera del borde derecho que dibuja el compositor sobre el actor de la ventana,
+independiente de la velocidad de dibujo de la aplicación. Para la salida no omite el efecto
+de cierre de GNOME Shell: modifica sus transiciones (sin reducción de escala, con el fundido
+al final) y le agrega el deslizamiento hacia el borde, de modo que GNOME Shell lo termina y
+libera el actor como de costumbre. Antes de una captura, `settle()` concluye una salida en
+curso para que no aparezca en la imagen. Con la reducción de movimiento activada, solo
+aplica el fundido. La aplicación únicamente anima la aparición de los globos. El mismo
+enfoque utiliza la extensión ddterm.
 
 ## Recorrido de un mensaje
 

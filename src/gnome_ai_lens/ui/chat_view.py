@@ -3,6 +3,7 @@
 Long conversations open with their latest items; older ones are added as the user
 scrolls up. Scrolling is animated: following new content, jumping to the end or to
 a search result, and the mouse wheel (touchpads keep GTK's own kinetic scrolling).
+A conversation just shown opens at its end, with no scrolling to be seen.
 """
 
 import time
@@ -104,6 +105,7 @@ class ChatView(Gtk.Stack):
         self._anchor = None             # (upper, value) while older items are added on top
         self._animation = None
         self._animating_to_end = False
+        self._settling = False          # at the end without animating (stay_at_end)
         self._matches: list = []
         self._match = -1
         self._messages = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
@@ -160,6 +162,7 @@ class ChatView(Gtk.Stack):
         """Add to the end (appearing with a short animation); a step joins the previous
         ones if they are just before it, and a new task list folds the older ones."""
         self._latest_reply(None)
+        self._settling = False
         widget.add_css_class('appear')
         GLib.timeout_add(400, lambda: widget.remove_css_class('appear') or False)
         self._place(self._messages, widget, self._messages.get_last_child(), newest=True)
@@ -216,8 +219,7 @@ class ChatView(Gtk.Stack):
             last.set_latest(True)
         if items:
             self.set_visible_child_name('chat')
-        self.follow()
-        self._jump_to_end()
+        self.stay_at_end()
 
     @property
     def has_older(self):
@@ -336,12 +338,21 @@ class ChatView(Gtk.Stack):
         """Follow the end of the conversation again."""
         self._stick = True
 
+    def stay_at_end(self):
+        """Go to the end at once and stay there, without animating, while what is shown
+        is laid out (it grows as it does): until something is added or the user
+        scrolls."""
+        self.follow()
+        self._settling = True
+        self._jump_to_end()
+
     def scroll_to_end(self):
         self.follow()
         self.scroll_to(self._end(), to_end=True)
 
     def scroll_to(self, value, to_end=False):
         """Scroll smoothly to value (instantly while the window is not on screen)."""
+        self._settling = False
         value = min(max(value, self._adj.get_lower()), self._end())
         if self._animation:
             self._animation.pause()
@@ -399,6 +410,8 @@ class ChatView(Gtk.Stack):
             GLib.idle_add(self._follow_end)
 
     def _follow_end(self):
-        if self._stick:
+        if self._stick and self._settling:
+            self._adj.set_value(self._end())
+        elif self._stick:
             self.scroll_to(self._end(), to_end=True)
         return GLib.SOURCE_REMOVE

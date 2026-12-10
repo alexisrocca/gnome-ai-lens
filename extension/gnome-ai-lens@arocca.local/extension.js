@@ -75,7 +75,7 @@ export default class GnomeAILensExtension extends Extension {
         const flags = Meta.KeyBindingFlags.IGNORE_AUTOREPEAT;
         Main.wm.addKeybinding('capture-shortcut', this._settings, flags, modes, () => this.capture());
         Main.wm.addKeybinding('chat-shortcut', this._settings, flags, modes, () => launch(['--immersive']));
-        this._unplaceImmersive = placeImmersive();
+        this._immersive = placeImmersive();
 
         this._dbus = Gio.DBusExportedObject.wrapJSObject(DBUS_IFACE, {
             Capture: () => {
@@ -91,6 +91,7 @@ export default class GnomeAILensExtension extends Extension {
                 });
             },
             CaptureScreenAsync: (_params, invocation) => {
+                this._immersive.settle();
                 reply(invocation, async () => new GLib.Variant('(s)', [await captureScreen()]));
             },
         });
@@ -102,8 +103,8 @@ export default class GnomeAILensExtension extends Extension {
     disable() {
         for (const key of SHORTCUTS)
             Main.wm.removeKeybinding(key);
-        this._unplaceImmersive?.();
-        this._unplaceImmersive = null;
+        this._immersive?.stop();
+        this._immersive = null;
         if (this._busName) {
             Gio.bus_unown_name(this._busName);
             this._busName = 0;
@@ -120,6 +121,7 @@ export default class GnomeAILensExtension extends Extension {
         if (this._busy)
             return;
         this._busy = true;
+        this._immersive.settle();  // not in the shot
         try {
             const shot = await captureArea();
             if (shot) {

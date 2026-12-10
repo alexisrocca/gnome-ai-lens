@@ -572,11 +572,12 @@ window.immersive {
   color: white;
 }
 
-/* The history comes in from the edge, each conversation in a bubble. */
+/* The history comes in from the edge, each conversation in a bubble. It darkens the
+   shade further, with no hard edge: its dark goes on fading over the chat. */
 .immersive-content .sidebar-pane {
-  background-color: rgb(0 0 0 / 62%);
+  background-image: linear-gradient(to right, rgb(0 0 0 / 74%), rgb(0 0 0 / 90%));
   color: white;
-  box-shadow: none;
+  box-shadow: -48px 0 48px -12px rgb(0 0 0 / 70%);
 }
 
 .immersive-content .sidebar-pane .navigation-sidebar {
@@ -597,17 +598,20 @@ window.immersive {
   color: var(--accent-fg-color);
 }
 
-/* GNOME Shell (the extension) fades the window in sliding from the edge; over it the
-   bubbles pop in one after the other (immersive.py: POP, POP_START, POP_STEP). Going
-   out, the shade and the chat fade towards the edge (LEAVE). */
+/* GNOME Shell (the extension) slides the window in from beyond the edge, and back
+   out; over the way in the bubbles pop in, from the latest one up (immersive.py: POP,
+   POP_START, POP_STEP). Conversations shown later, and the history, pop in at once
+   (pop-now). */
 @keyframes immersive-pop {
   0% {
     opacity: 0;
-    transform: scale(0.86);
+    transform: scale(0.9);
   }
-  60% {
+  35% {
     opacity: 1;
-    transform: scale(1.03);
+  }
+  65% {
+    transform: scale(1.02);
   }
   100% {
     opacity: 1;
@@ -615,25 +619,20 @@ window.immersive {
   }
 }
 
-@keyframes immersive-out {
-  to {
-    opacity: 0;
-    transform: translateX(80px);
-  }
-}
-
 window.immersive .pop {
-  animation: immersive-pop 360ms ease-out both;
+  animation: immersive-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
-window.immersive .pop-0 { animation-delay: 160ms; }
-window.immersive .pop-1 { animation-delay: 210ms; }
-window.immersive .pop-2 { animation-delay: 260ms; }
-window.immersive .pop-3 { animation-delay: 310ms; }
+window.immersive .pop-0 { animation-delay: 180ms; }
+window.immersive .pop-1 { animation-delay: 225ms; }
+window.immersive .pop-2 { animation-delay: 270ms; }
+window.immersive .pop-3 { animation-delay: 315ms; }
 window.immersive .pop-4 { animation-delay: 360ms; }
-window.immersive .pop-5 { animation-delay: 410ms; }
+window.immersive .pop-5 { animation-delay: 405ms; }
 
-window.immersive.leaving .immersive-shade,
-window.immersive.leaving .immersive-content {
-  animation: immersive-out 220ms cubic-bezier(0.7, 0, 0.84, 0) both;
-}
+window.immersive .pop-now.pop-0 { animation-delay: 0ms; }
+window.immersive .pop-now.pop-1 { animation-delay: 45ms; }
+window.immersive .pop-now.pop-2 { animation-delay: 90ms; }
+window.immersive .pop-now.pop-3 { animation-delay: 135ms; }
+window.immersive .pop-now.pop-4 { animation-delay: 180ms; }
+window.immersive .pop-now.pop-5 { animation-delay: 225ms; }
