@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.5.1
+
+- `install.sh` permite aplicar una versión nueva de la extensión sin cerrar sesión, con
+  una línea para Looking Glass. Para que sea posible, el ícono del panel deja de ser una
+  clase GObject registrada.
+- El menú de ventanas ya no deja un espacio vacío sobre los mensajes.
+
 ## 0.5.0
 
 - Nuevo nombre: **GNOME AI Lens** (antes Claude Lens). Cambian el comando
