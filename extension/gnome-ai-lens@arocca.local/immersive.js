@@ -10,8 +10,10 @@
 // over it. Its closing effect is turned into the same slide, back out (as ddterm
 // does: the effect is GNOME Shell's own, retargeted, so it ends as it would). What is
 // behind it is blurred, more and more towards the chat, as Blur my Shell blurs windows:
-// actors with a background blur under the window's own surface. It is not a window to
-// move: if it is moved anyway, it goes back.
+// actors with a background blur under the window's own surface. GNOME Shell redraws
+// only what changed, and a background blur redrawn in part shows the edges of that
+// part: whenever something under it or in the view changes, it is redrawn whole. It
+// is not a window to move: if it is moved anyway, it goes back.
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
@@ -96,6 +98,26 @@ function blurBehind(actor) {
     };
     actor.meta_window.connectObject('size-changed', place, blur);
     place();
+
+    // Redrawn whole when a window that overlaps it (the view itself included) changes.
+    const redrawWith = other => other.connectObject('damaged', () => {
+        const [overlaps] = other.get_transformed_extents().intersection(blur.get_transformed_extents());
+        if (overlaps)
+            blur.queue_redraw();
+    }, blur);
+    global.get_window_actors().forEach(redrawWith);
+    global.window_group.connectObject('child-added', (_group, child) => {
+        if (child instanceof Meta.WindowActor)
+            redrawWith(child);
+    }, blur);
+
+    // Not in the overview, where the window is shown scaled down (nor does Blur my
+    // Shell blur it there).
+    blur.visible = !Main.overview.visible;
+    Main.overview.connectObject(
+        'showing', () => blur.hide(),
+        'hidden', () => blur.show(),
+        blur);
 }
 
 /**

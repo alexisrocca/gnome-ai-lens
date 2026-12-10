@@ -97,6 +97,13 @@ como primeros hijos del actor de la ventana, de modo que se desplazan con ella. 
 varias capas que comienzan cada vez más a la derecha, por lo que el desenfoque crece
 hacia el chat sin un borde marcado.
 
+GNOME Shell redibuja solo las zonas que cambian, y un desenfoque de fondo redibujado en
+parte muestra los bordes de esa zona como parches rectangulares. Por eso, cuando cambia
+una ventana que se superpone con la vista (incluida la propia vista, por ejemplo al pasar
+el puntero sobre un botón), `immersive.js` redibuja el desenfoque completo; Blur my Shell
+aplica la misma idea. En la vista general de actividades, donde la ventana se muestra
+reducida, el desenfoque se oculta.
+
 ## Recorrido de un mensaje
 
 1. Al enviar, `LensWindow.send()` toma el texto y las capturas del `Composer` e invoca
