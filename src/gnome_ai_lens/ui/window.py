@@ -96,6 +96,11 @@ class LensWindow(Adw.ApplicationWindow):
         menu.append('Salir', 'app.quit')
         header.pack_end(Gtk.MenuButton(icon_name='open-menu-symbolic', menu_model=menu,
                                        tooltip_text='Menú'))
+        # Only in the immersive view: back to the window.
+        self._to_window = Gtk.Button(icon_name='window-maximize-symbolic', action_name='app.show',
+                                     tooltip_text='Abrir en una ventana', visible=False)
+        header.pack_end(self._to_window)
+        self._header = header
 
         # Ctrl+F: search in the conversation.
         self._search_entry = Gtk.SearchEntry(placeholder_text='Buscar en la conversación',
@@ -170,16 +175,7 @@ class LensWindow(Adw.ApplicationWindow):
         narrow.add_setter(self._split, 'collapsed', True)
         self.add_breakpoint(narrow)
 
-        drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
-        drop.connect('drop', self._on_drop)
-        drop.connect('enter', lambda *a: self._drop_zone.set_reveal_child(True)
-                     or Gdk.DragAction.COPY)
-        drop.connect('leave', lambda *a: self._drop_zone.set_reveal_child(False))
-        self.add_controller(drop)
-        # Typing with the focus anywhere else (the chat, a button) writes in the composer.
-        typing = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        typing.connect('key-pressed', self._type_in_composer)
-        self.add_controller(typing)
+        self.add_window_controllers(self)
         edit = Gio.SimpleAction.new('edit-message', GLib.VariantType.new('s'))
         edit.connect('activate', lambda a, text: self.composer.set_text(text.get_string()))
         self.add_action(edit)
@@ -189,6 +185,19 @@ class LensWindow(Adw.ApplicationWindow):
             action = Gio.SimpleAction.new(name, None)
             action.connect('activate', callback)
             self.add_action(action)
+
+    def add_window_controllers(self, window):
+        """What the window that shows the chat handles: this one, or the immersive view."""
+        drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        drop.connect('drop', self._on_drop)
+        drop.connect('enter', lambda *a: self._drop_zone.set_reveal_child(True)
+                     or Gdk.DragAction.COPY)
+        drop.connect('leave', lambda *a: self._drop_zone.set_reveal_child(False))
+        window.add_controller(drop)
+        # Typing with the focus anywhere else (the chat, a button) writes in the composer.
+        typing = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        typing.connect('key-pressed', self._type_in_composer)
+        window.add_controller(typing)
         shortcuts = Gtk.ShortcutController()
         for trigger, callback in [('Escape', self._on_escape),
                                   ('<Control>f', lambda *a: self.open_search() or True),
@@ -196,7 +205,30 @@ class LensWindow(Adw.ApplicationWindow):
                                   ('<Control><Shift>g', lambda *a: self._next_match(-1) or True)]:
             shortcuts.add_shortcut(Gtk.Shortcut.new(Gtk.ShortcutTrigger.parse_string(trigger),
                                                     Gtk.CallbackAction.new(callback)))
-        self.add_controller(shortcuts)
+        window.add_controller(shortcuts)
+
+    # --- the immersive view borrows the content
+
+    @property
+    def host(self):
+        """The window showing the chat: this one, or the immersive view."""
+        return self._toasts.get_root() or self
+
+    def lend_content(self, slot):
+        """Move the whole chat into the immersive view's slot (an Adw.Bin)."""
+        self._was_collapsed = self._split.get_collapsed()
+        self.set_content(None)
+        slot.set_child(self._toasts)
+        self._split.set_collapsed(True)  # the history goes over the chat
+        self._header.set_decoration_layout(':close')
+        self._to_window.set_visible(True)
+
+    def take_content_back(self):
+        self._toasts.get_parent().set_child(None)
+        self.set_content(self._toasts)
+        self._split.set_collapsed(self._was_collapsed)
+        self._header.set_decoration_layout(None)
+        self._to_window.set_visible(False)
 
     # --- actions (used by the app, shortcuts and panels)
 
@@ -296,11 +328,12 @@ class LensWindow(Adw.ApplicationWindow):
         return True
 
     def _on_escape(self, *_args):
-        """Esc closes the search, else denies a pending permission, else hides the window."""
+        """Esc closes the search, else denies a pending permission, else hides the window
+        (or the immersive view)."""
         if self._search_bar.get_search_mode():
             self.close_search()
         elif not self._answer_pending(False):
-            self.set_visible(False)
+            self.host.close()
         return True
 
     # --- search in the conversation
@@ -364,7 +397,7 @@ class LensWindow(Adw.ApplicationWindow):
                 return
             self.show_message(f'Exportada a {path.name}')
 
-        dialog.save(self, None, chosen)
+        dialog.save(self.host, None, chosen)
 
     def set_provider(self, provider_id):
         """Switch the agent for new conversations (and begin one if needed)."""
@@ -413,7 +446,8 @@ class LensWindow(Adw.ApplicationWindow):
         self.history_panel.set_conversations(self.history.load_all())
 
     def _type_in_composer(self, controller, keyval, _keycode, state):
-        if not types_text(keyval, state) or not self.redirects_typing(self.get_focus()):
+        focus = controller.get_widget().get_focus()
+        if not types_text(keyval, state) or not self.redirects_typing(focus):
             return False
         self.composer.focus()
         return controller.forward(self.composer.input_view)

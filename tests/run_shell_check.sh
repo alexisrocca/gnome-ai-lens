@@ -27,10 +27,10 @@ if [[ -z "${GNOME_AI_LENS_IN_BUS:-}" ]]; then
   ext="$root/data/gnome-shell/extensions/$UUID"
   sed -i 's|const rect = await new SelectArea().selectAsync();|const rect = {x: 100, y: 100, width: 400, height: 300};|' \
       "$ext/capture.js"
-  # Report where the launcher ends up (after any later move by the window manager).
+  # Report where the immersive view ends up (after any later move by the window manager).
   # shellcheck disable=SC2016  # JavaScript template, not shell
-  sed -i 's|^    win.make_above();|&\n    const report = () => { const r = win.get_frame_rect(); console.log(`launcher at ${r.x} ${r.y} ${r.width} ${r.height}`); };\n    report();\n    win.connect("position-changed", report);|' \
-      "$ext/runner.js"
+  sed -i 's|^    win.make_above();|&\n    const report = () => { const r = win.get_frame_rect(); console.log(`immersive at ${r.x} ${r.y} ${r.width} ${r.height}`); };\n    report();\n    win.connect("position-changed", report);\n    win.connect("size-changed", report);|' \
+      "$ext/immersive.js"
   sed "s|@BINDIR@|$root/home/.local/bin|" data/local.arocca.GnomeAILens.desktop.in \
       > "$root/data/applications/local.arocca.GnomeAILens.desktop"
   # shellcheck disable=SC2016  # variables expand in the generated script
@@ -145,15 +145,17 @@ else
   fail "CaptureScreen returned $screen"
 fi
 
-# The launcher (a window with the app's id and the launcher's title) goes to the middle.
-python3 tests/window_client.py local.arocca.GnomeAILens "GNOME AI Lens · Lanzador" 640 150 >/dev/null 2>&1 &
+# The immersive view (a window with the app's id and that title) goes against the right
+# edge, under the top bar, at the full height of the screen.
+python3 tests/window_client.py local.arocca.GnomeAILens "GNOME AI Lens · Vista inmersiva" 640 150 \
+    >/dev/null 2>&1 &
 sleep 2
-place=$(grep -o 'launcher at [0-9]* [0-9]* [0-9]* [0-9]*' "$root/shell.log" | tail -1 || true)
-read -r _ _ x y w h <<< "${place:-launcher at}" || true
-if [[ -n $place ]] && (( x == (1280 - w) / 2 && y > 32 && y + h / 2 < 400 )); then
-  pass "centers the launcher, a little above the middle (at $x,$y)"
+place=$(grep -o 'immersive at [0-9]* [0-9]* [0-9]* [0-9]*' "$root/shell.log" | tail -1 || true)
+read -r _ _ x y w h <<< "${place:-immersive at}" || true
+if [[ -n $place ]] && (( x + w == 1280 && y > 0 && y < 60 && y + h == 800 )); then
+  pass "docks the immersive view to the right edge, at full height (${w}×${h} at $x,$y)"
 else
-  fail "the launcher is not centered: ${place:-not placed}"
+  fail "the immersive view is not docked: ${place:-not placed}"
 fi
 kill %1 %2 %3 2>/dev/null || true
 

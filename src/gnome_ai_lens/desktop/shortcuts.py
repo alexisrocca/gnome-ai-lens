@@ -9,7 +9,7 @@ SCHEMA_ID = 'org.gnome.shell.extensions.gnome-ai-lens'
 # (schema key, description)
 SHORTCUTS = [
     ('capture-shortcut', 'Marcar zona de pantalla'),
-    ('chat-shortcut', 'Abrir el lanzador'),
+    ('chat-shortcut', 'Abrir la vista inmersiva'),
 ]
 
 

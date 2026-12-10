@@ -1,7 +1,7 @@
 """The application: a single background instance that receives captures on the command line.
 
     gnome-ai-lens [--image PNG [--source "App — Window"]]
-                  [--show|--toggle|--runner|--new|--background]
+                  [--show|--toggle|--immersive|--new|--background]
 
 The first run keeps running (it starts with the session, with --background).
 Later runs, such as the ones launched by the extension, forward their arguments and exit.
@@ -23,8 +23,8 @@ from .desktop.capture import (
     portal_capture,
     shell_capture,
 )
+from .ui.immersive import ImmersiveView
 from .ui.preferences import PreferencesDialog
-from .ui.runner import Runner
 from .ui.window import LensWindow
 
 OPTIONS = [
@@ -32,7 +32,7 @@ OPTIONS = [
     ('source', GLib.OptionArg.STRING, 'De qué app o ventana es la captura', 'TEXTO'),
     ('show', GLib.OptionArg.NONE, 'Mostrar el chat', None),
     ('toggle', GLib.OptionArg.NONE, 'Mostrar u ocultar el chat', None),
-    ('runner', GLib.OptionArg.NONE, 'Abrir el lanzador (o cerrar el chat si está al frente)', None),
+    ('immersive', GLib.OptionArg.NONE, 'Abrir la vista inmersiva (o cerrar el chat si está al frente)', None),
     ('new', GLib.OptionArg.NONE, 'Empezar una conversación nueva', None),
     ('background', GLib.OptionArg.NONE, 'Iniciar sin mostrar la ventana', None),
     ('version', GLib.OptionArg.NONE, 'Mostrar la versión', None),
@@ -47,8 +47,8 @@ class LensApp(Adw.Application):
         self.history_dir = history_dir
         self.prestart = prestart
         self.window = None
-        self.runner = None
-        self._capture_to_runner = False  # the capture under way was asked from the launcher
+        self.immersive = None
+        self._capture_to_immersive = False  # the capture under way was asked from the immersive view
         for name, arg, description, arg_description in OPTIONS:
             self.add_main_option(name, 0, GLib.OptionFlags.NONE, arg, description, arg_description)
 
@@ -98,14 +98,13 @@ class LensApp(Adw.Application):
             path = opts['image']
             if not os.path.isabs(path):
                 path = os.path.join(command_line.get_cwd() or '.', path)
-            if self._capture_to_runner:
-                self._capture_to_runner = False
-                self.runner.add_attachment(path, opts.get('source', ''))
-                self.runner.open()
-                return 0
             window.add_attachment(path, opts.get('source', ''))
-        if opts.get('runner'):
-            self.toggle_runner()
+            if self._capture_to_immersive:
+                self._capture_to_immersive = False
+                self.immersive.open()
+                return 0
+        if opts.get('immersive'):
+            self.toggle_immersive()
             return 0
         if opts.get('toggle') and window.is_visible() and window.is_active():
             window.set_visible(False)
@@ -113,31 +112,41 @@ class LensApp(Adw.Application):
             self.present()
         return 0
 
+    @property
+    def immersive_shown(self):
+        return bool(self.immersive and self.immersive.get_visible())
+
     def present(self):
-        if self.runner:
-            self.runner.close()
+        """Show the chat in its window (taking it back from the immersive view)."""
+        if self.immersive_shown:
+            self.immersive.hide_now()
         self.window.present()
         self.window.focus_input()
 
-    def toggle_runner(self):
-        """The chat shortcut: closes the chat if it is in front, otherwise opens or closes
-        the launcher."""
-        if self.window.is_visible() and self.window.is_active():
+    def toggle_immersive(self):
+        """The chat shortcut: closes the chat or the immersive view if in front, focuses
+        the immersive view if open behind, and otherwise opens it."""
+        if self.immersive is None:
+            self.immersive = ImmersiveView(self, self.window)
+        view = self.immersive
+        if view.get_visible():
+            if view.is_active():
+                view.close()
+            else:
+                view.present()
+        elif self.window.is_visible() and self.window.is_active():
             self.window.set_visible(False)
-            return
-        if self.runner is None:
-            self.runner = Runner(self, self.window)
-        if self.runner.is_visible():
-            self.runner.close()
         else:
-            self.runner.open()
+            view.open()
 
     def show_preferences(self):
-        self.present()
-        PreferencesDialog(self.window).present(self.window)
+        if not self.immersive_shown:
+            self.present()
+        PreferencesDialog(self.window).present(self.window.host)
 
     def notify_if_hidden(self, title, body):
-        if self.window.is_visible() and self.window.is_active():
+        host = self.window.host
+        if host.is_visible() and host.is_active():
             return
         notification = Gio.Notification.new(title)
         notification.set_body(body)
@@ -145,24 +154,22 @@ class LensApp(Adw.Application):
         self.send_notification('gnome-ai-lens', notification)
 
     def capture(self):
-        """Hide the chat (or the launcher) and request a capture (from the extension or,
-        if missing, the portal); it is attached where it was asked from."""
-        self._capture_to_runner = bool(self.runner and self.runner.is_visible())
-        if self.runner:
-            self.runner.close()
+        """Hide the chat (or the immersive view) and request a capture (from the extension
+        or, if missing, the portal); then the chat comes back where it was."""
+        self._capture_to_immersive = self.immersive_shown
+        if self.immersive_shown:
+            self.immersive.hide_now()
         self.window.set_visible(False)
         bus = self.get_dbus_connection()
 
         def from_portal(path):
-            if self._capture_to_runner:
-                self._capture_to_runner = False
-                if path:
-                    self.runner.add_attachment(path)
-                self.runner.open()
-                return
             if path:
                 self.window.add_attachment(path)
-            self.present()
+            if self._capture_to_immersive:
+                self._capture_to_immersive = False
+                self.immersive.open()
+            else:
+                self.present()
 
         def request():
             shell_capture(bus, lambda: portal_capture(bus, from_portal))
@@ -174,10 +181,10 @@ class LensApp(Adw.Application):
         """The open windows, for the window picker: on_done(windows or None, error)."""
         list_windows(self.get_dbus_connection(), on_done)
 
-    def attach_window(self, value, composer=None):
+    def attach_window(self, value):
         """Attach a capture of the window with this id (as text), or of the whole screen
-        (''), to the chat's composer or the given one (the launcher's)."""
-        composer = composer or self.window.composer
+        ('')."""
+        composer = self.window.composer
 
         def done(result, error):
             if error:

@@ -36,7 +36,7 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 
 | Módulo | Responsabilidad |
 |---|---|
-| `app.py` | Instancia única (GApplication), opciones `--image/--show/--toggle/--runner/--new`, acciones y atajos de la ventana, notificaciones. |
+| `app.py` | Instancia única (GApplication), opciones `--image/--show/--toggle/--immersive/--new`, acciones y atajos de la ventana, notificaciones. |
 | `config.py` | `APP_ID`, rutas, valores predeterminados y lectura y escritura atómica de `config.json`. |
 | `claude/command.py` | Ubicación del ejecutable `claude` y argumentos de invocación (los permisos siempre se solicitan por stdio). |
 | `claude/protocol.py` | Funciones puras para construir los mensajes stream-json e interpretar los resultados. |
@@ -61,16 +61,17 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `ui/chat_view.py` · `composer.py` · `history_panel.py` · `preferences.py` | Componentes de la ventana. |
 | `ui/commands.py` · `ui/spelling.py` | Comandos «/» del campo de texto (sin GTK) y campo con corrección ortográfica opcional. |
 | `ui/window_picker.py` | Lista de ventanas abiertas para adjuntar una como contexto. |
-| `ui/runner.py` | Lanzador: un `Composer` en una ventana propia, abierto por el atajo del chat. Envía a la conversación reciente o a una nueva y luego muestra el chat. |
+| `ui/immersive.py` | Vista inmersiva: una ventana transparente con un degradado, abierta por el atajo del chat. No duplica el chat: `LensWindow.lend_content()` le presta el contenido completo de la ventana mientras está abierta, y `take_content_back()` lo devuelve. |
 | `ui/status_bar.py` | Barra inferior: selectores de asistente y de esfuerzo, anillo de contexto y detalle de los límites de uso. |
 | `ui/formatting.py` | Textos de presentación sin GTK (fechas, tokens, porcentajes, niveles de esfuerzo). |
 | `ui/widgets/` | Un widget por archivo: mensajes y avisos, fórmulas, gráficos e imágenes (`media.py`), pasos agrupados (`steps.py`), razonamiento (`thinking.py`), lista de tareas (`tasks.py`), tablas (`table.py`), permisos y adjuntos. `common.py` reúne el código resaltado (GtkSourceView, opcional) y los diffs. |
 
 La extensión sigue el mismo criterio: `capture.js` (selección y captura de la zona),
 `windows.js` (lista de ventanas abiertas y captura de una ventana o de la pantalla),
-`launcher.js` (ejecución de la aplicación con un token de activación), `runner.js`
-(centrado del lanzador, que una aplicación de Wayland no puede ubicar por sí misma; lo
-reconoce por el identificador de la aplicación y el título de la ventana), `indicator.js`
+`launcher.js` (ejecución de la aplicación con un token de activación), `immersive.js`
+(ubicación de la vista inmersiva contra el borde derecho y a la altura de la pantalla, que
+una aplicación de Wayland no puede fijar por sí misma; la reconoce por el identificador de
+la aplicación y el título de la ventana), `indicator.js`
 (ícono y menú del panel) y `extension.js`, que únicamente los conecta.
 
 ## Recorrido de un mensaje

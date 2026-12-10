@@ -500,24 +500,65 @@ levelbar block.usage-critical {
   color: color-mix(in srgb, currentColor 58%, transparent);
 }
 
-/* The launcher: the window itself is the card, so the composer inside is flat. */
-.runner .composer,
-.runner .composer:focus-within {
-  border-color: transparent;
+/* The immersive view: a transparent window against the right edge. The shade darkens
+   towards the edge; the chat goes on it, every part of it in a bubble. */
+window.immersive {
+  background: none;
   box-shadow: none;
+  border-radius: 0;
+  outline: none;
 }
 
-.runner .composer textview {
-  font-size: 1.1em;
+.immersive-shade {
+  background-image: linear-gradient(to right, rgb(0 0 0 / 0%), rgb(0 0 0 / 38%) 30%,
+                                    rgb(0 0 0 / 72%) 58%, rgb(0 0 0 / 86%));
 }
 
-.runner-target {
-  padding: 4px 10px;
-  min-height: 0;
-  font-weight: normal;
+.immersive-content {
+  color: white;
 }
 
-.runner-target:checked {
-  background-color: color-mix(in srgb, var(--accent-color) 14%, transparent);
-  color: var(--accent-color);
+.immersive-content .top-bar,
+.immersive-content .bottom-bar,
+.immersive-content headerbar {
+  background: none;
+  box-shadow: none;
+  color: white;
+}
+
+.immersive-content .assistant-message,
+.immersive-content .thinking,
+.immersive-content .chat-notice,
+.immersive-content .thinking-block,
+.immersive-content .steps,
+.immersive-content .card {
+  background-color: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  border-radius: 18px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+}
+
+.immersive-content .assistant-message {
+  border-radius: 18px 18px 18px 6px;
+  padding: 10px 14px 6px;
+}
+
+.immersive-content .thinking,
+.immersive-content .chat-notice,
+.immersive-content .thinking-block {
+  padding: 8px 14px;
+}
+
+.immersive-content .composer {
+  color: var(--view-fg-color);
+}
+
+.immersive-content .user-bubble {
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+}
+
+.immersive-content .user-message > .message-actions {
+  color: white;
 }

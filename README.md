@@ -25,16 +25,17 @@ API: utiliza el plan contratado de Claude o de ChatGPT.
 | Atajo global | Acción |
 |---|---|
 | Super+Shift+A | Seleccionar una zona. Arrastrar define un rectángulo; un clic envía la ventana completa. Esc cancela. |
-| Super+Shift+C | Abrir el lanzador: el campo de texto solo, en el centro de la pantalla. Si el chat está al frente, lo oculta. |
+| Super+Shift+C | Abrir la vista inmersiva: el chat en el borde derecho de la pantalla. Si el chat está al frente, lo oculta. |
 
 El ícono del panel ofrece las mismas acciones y la opción de iniciar una conversación nueva.
 
-El **lanzador** permite consultar sin abrir antes el chat: al enviar el mensaje, se cierra
-y el chat se abre con la respuesta. Si hay una conversación abierta, o cerrada hace menos
-de 30 minutos, el lanzador ofrece continuarla (*Seguir en «título»*) o empezar una
-*Nueva*; en caso contrario, el mensaje inicia una conversación nueva. Esc lo cierra, y el
-botón de la derecha pasa al chat lo que se haya escrito. Admite los mismos comandos y
-adjuntos que el campo de texto del chat.
+La **vista inmersiva** muestra el chat completo sobre el borde derecho de la pantalla,
+sobre un degradado que se oscurece hacia el borde, con cada parte de la conversación en
+un globo. Entra y sale con una animación y ofrece las mismas funciones que la ventana:
+historial, búsqueda, menú, adjuntos, permisos, modelo y esfuerzo. Si hay una conversación
+abierta, o cerrada hace menos de 30 minutos, la continúa; en caso contrario, empieza una
+nueva. Esc, un clic sobre el degradado o el mismo atajo la cierran, y el botón
+*Abrir en una ventana* pasa el chat a la ventana habitual.
 
 - Es posible adjuntar varias capturas antes de enviar, arrastrar imágenes a la ventana o
   pegarlas con Ctrl+V (por ejemplo, una imagen copiada en el navegador). Los archivos
@@ -233,7 +234,7 @@ src/gnome_ai_lens/
   rendering/      Markdown, LaTeX y gráficos
   desktop/        capturas, atajos e imágenes
   ui/             ventana y widgets (GTK 4 + libadwaita)
-extension/        extensión de GNOME Shell: capture.js, windows.js, launcher.js, runner.js, indicator.js
+extension/        extensión de GNOME Shell: capture.js, windows.js, launcher.js, immersive.js, indicator.js
 tests/            pruebas unitarias y pruebas headless
 docs/             ARCHITECTURE.md: diseño y responsabilidades de cada módulo
 ```

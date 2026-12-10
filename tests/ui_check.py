@@ -10,7 +10,7 @@ window picker to a mock extension → formulas →
 idle timeout and --resume → ChatGPT → grouped steps, composer and a small window →
 charts and images in a reply → reasoning, task list, diff, tool image, table and code →
 retry → queued message and permission keys → search → model menu → long conversation
-loaded on demand and smooth scrolling → the launcher (the chat shortcut).
+loaded on demand and smooth scrolling → the immersive view (the chat shortcut).
 """
 
 import os
@@ -818,73 +818,76 @@ def step_long_end(app, win):
     return True
 
 
-def step_runner_open(app, win):
-    print('Launcher')
+IMMERSIVE_SAY = ('SAY:Desde la vista inmersiva se usa **todo** el chat:\n\n'
+                 '```python\nprint("hola")\n```\n\nY sigue la conversación.')
+
+
+def step_immersive_open(app, win):
+    print('Immersive view')
+    win.open_conversation(app.first)
     win.set_visible(False)
-    app.toggle_runner()
+    app.toggle_immersive()
     return True
 
 
-def step_runner_shown(app, win):
-    from gnome_ai_lens.ui.runner import RUNNER_TITLE
-    runner = app.runner
-    app.runner_ticks = getattr(app, 'runner_ticks', 0) + runner.get_mapped()
-    if app.runner_ticks < 3:
-        return False  # not drawn yet
-    check(runner.get_title() == RUNNER_TITLE, 'the shortcut opens the launcher, found by its title')
-    check(runner._targets.get_reveal_child() and 'Larga' in runner._continue_label.get_label()
-          and runner.continues, 'it offers to continue the conversation closed a moment ago')
-    check(runner.get_focus() is runner.composer.input_view, 'with the text box focused')
-    view = runner.composer.input_view
-    check(view.get_height() == view.measure(Gtk.Orientation.VERTICAL, view.get_width())[1],
-          f'the empty text box is as tall as its line ({view.get_height()} px)')
-    print(f'  (launcher {runner.get_width()}×{runner.get_height()})')
-    gray = Gdk.RGBA()
-    gray.parse('#808080')
-    render(runner, 'lanzador.png', gray)
-    runner.composer.set_text('desde el lanzador')
-    runner.composer.emit('submit', '')
+def step_immersive_shown(app, win):
+    from gnome_ai_lens.ui.immersive import IMMERSIVE_TITLE
+    view = app.immersive
+    app.immersive_ticks = getattr(app, 'immersive_ticks', 0) + view.shown
+    if app.immersive_ticks < 3:
+        return False  # still sliding in
+    check(view.get_title() == IMMERSIVE_TITLE, 'the shortcut opens the immersive view, found by its title')
+    check(win.chat.get_root() is view and win.composer.get_root() is view
+          and win.status_bar.get_root() is view, 'with the whole chat in it')
+    check(win.conversation is app.first, 'continuing the conversation closed a moment ago')
+    check(view.get_focus() is win.composer.input_view, 'with the text box focused')
+    check(view.activate_action('win.search', None) and win._search_bar.get_search_mode(),
+          "the window's actions work from it")
+    win.close_search()
+    print(f'  (immersive view {view.get_width()}×{view.get_height()})')
+    win.composer.set_text(IMMERSIVE_SAY)
+    win.composer.emit('submit', '')
     return True
 
 
-def step_runner_sent(app, win):
-    check(not app.runner.get_visible() and win.get_visible(), 'sending closes it and opens the chat')
-    check(win.conversation is app.long and items(win, 'user')[-1]['text'] == 'desde el lanzador'
-          and win.conversation.items[-1]['kind'] == 'assistant',
-          'the message went to that conversation, with its reply')
-    win.set_visible(False)
-    app.toggle_runner()
+def step_immersive_sent(app, win):
+    view = app.immersive
+    check(view.get_visible() and not win.get_visible() and win.chat.get_root() is view,
+          'sending keeps the chat in the immersive view')
+    check(items(win, 'user')[-1]['text'] == IMMERSIVE_SAY
+          and win.conversation.items[-1]['kind'] == 'assistant', 'and the reply arrives there')
+    render(view, 'inmersiva.png', app_backdrop())
+    view.close()
+    check(view.get_visible(), 'closing slides it out first')
     return True
 
 
-def step_runner_new(app, win):
-    runner = app.runner
-    if not runner.get_mapped():
-        return False
-    runner._new.set_active(True)
-    check(not runner.continues, '"Nueva" sends it elsewhere')
-    runner.composer.set_text('otra cosa')
-    runner.composer.emit('submit', '')
-    return True
-
-
-def step_runner_new_done(app, win):
-    check(win.conversation is not app.long and [i['text'] for i in items(win, 'user')] == ['otra cosa'],
-          'to a new conversation')
-    win.set_visible(False)
+def step_immersive_closed(app, win):
+    view = app.immersive
+    if view.get_visible():
+        return False  # still sliding out
+    check(win.chat.get_root() is win and not win.get_visible(), 'then the window gets the chat back')
     win.hidden_at -= 31 * 60
-    app.toggle_runner()
-    check(app.runner.get_visible() and not app.runner._targets.get_reveal_child()
-          and not app.runner.continues, 'long after closing the chat, it only starts new ones')
-    app.toggle_runner()
-    check(not app.runner.get_visible(), 'the shortcut again closes the launcher')
-    app.toggle_runner()
-    app.runner.composer.set_text('a medias')
-    app.runner.open_chat()
-    check(not app.runner.get_visible() and win.get_visible()
-          and win.composer.text == 'a medias', '"Abrir el chat" takes what was written along')
-    win.composer.take()
+    app.toggle_immersive()
     return True
+
+
+def step_immersive_new(app, win):
+    view = app.immersive
+    if not view.shown:
+        return False
+    check(win.conversation is not app.first and not win.conversation.items,
+          'long after closing the chat, it opens with a new conversation')
+    app.present()
+    check(not view.get_visible() and win.get_visible() and win.chat.get_root() is win,
+          '"Abrir en una ventana" moves the chat to the window at once')
+    return True
+
+
+def app_backdrop():
+    backdrop = Gdk.RGBA()
+    backdrop.parse('#3a6ea5')
+    return backdrop
 
 
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
@@ -900,7 +903,8 @@ STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permi
          step_rich, step_rich_todo, step_rich_edit, step_rich_picture, step_rich_table, step_rich_done,
          step_retry, step_retry_done, step_queue, step_queue_done, step_search, step_model,
          step_model_done, step_long, step_long_top, step_long_end,
-         step_runner_open, step_runner_shown, step_runner_sent, step_runner_new, step_runner_new_done]
+         step_immersive_open, step_immersive_shown, step_immersive_sent, step_immersive_closed,
+         step_immersive_new]
 
 
 def runner(app):

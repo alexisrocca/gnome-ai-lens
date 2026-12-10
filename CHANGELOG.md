@@ -2,10 +2,11 @@
 
 ## Sin publicar
 
-- **Lanzador** (Super+Shift+C): el campo de texto solo, en el centro de la pantalla. Al
-  enviar, abre el chat con la respuesta. Si hay una conversación abierta o cerrada hace
-  menos de 30 minutos, ofrece continuarla o empezar una nueva. Con el chat al frente, el
-  atajo lo oculta, como antes.
+- **Vista inmersiva** (Super+Shift+C): el chat completo en el borde derecho de la
+  pantalla, sobre un degradado oscuro y con cada parte de la conversación en un globo.
+  Entra y sale con una animación y conserva todas las funciones de la ventana. Continúa
+  la conversación abierta o cerrada hace menos de 30 minutos; en caso contrario, empieza
+  una nueva. Con el chat al frente, el atajo lo oculta, como antes.
 - **Campo de texto:** su altura se recalcula cuando el texto termina de distribuirse en
   líneas. Antes podía conservar una altura desactualizada, con la primera línea cortada
   arriba o espacio de más debajo del texto.
