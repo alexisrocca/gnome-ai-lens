@@ -25,6 +25,7 @@ _BULLET = re.compile(r'^(\s*)[-*+]\s+(.*)$')
 _RULE = re.compile(r'\s*([-*_])\1{2,}\s*')
 # An image alone on its line: ![description](source "optional title")
 _IMAGE = re.compile(r'^\s*!\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)\s*$')
+_TABLE_RULE = re.compile(r'\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?')
 _TABLE = re.compile(r'((?:^\|.*\|\s*$\n?)+)', re.M)
 _MATH_ENV = re.compile(r'\\begin\{(equation|align|aligned|gather|gathered|multline|split|'
                        r'cases|eqnarray|[pbBvV]?matrix)\*?\}')
@@ -84,13 +85,53 @@ def _math_opener(stripped):
     return None
 
 
-def markdown_blocks(text):
-    """[(kind, content)] with kind 'text', 'code', 'math', 'chart', 'chart-pending' or
-    'image' (content: (description, source)).
+class Code(str):
+    """The text of a code block; `language` is what followed the opening ``` (or '').
+    It compares as its text, so blocks can be compared while a reply arrives."""
 
-    ``` blocks and tables are returned as code, and ```chart blocks as charts (their
-    JSON). An unclosed ``` block or formula (the reply is still arriving) is shown as
-    code, and an unclosed chart as 'chart-pending'.
+    language = ''
+
+    def __new__(cls, text, language=''):
+        code = super().__new__(cls, text)
+        code.language = language
+        return code
+
+
+def parse_table(text):
+    """(header, alignments, rows) of a Markdown table; alignments are 'left', 'center'
+    or 'right'. Rows are padded to the header's width."""
+    def cells(line):
+        line = line.strip()
+        if line.startswith('|'):
+            line = line[1:]
+        if line.endswith('|') and not line.endswith('\\|'):
+            line = line[:-1]
+        return [cell.strip().replace('\\|', '|') for cell in re.split(r'(?<!\\)\|', line)]
+
+    lines = [line for line in text.strip().split('\n') if line.strip()]
+    header = cells(lines[0]) if lines else []
+    aligns = ['left'] * len(header)
+    body = lines[1:]
+    if body and _TABLE_RULE.fullmatch(body[0].strip()):
+        for index, cell in enumerate(cells(body[0])[:len(header)]):
+            if cell.startswith(':') and cell.endswith(':'):
+                aligns[index] = 'center'
+            elif cell.endswith(':'):
+                aligns[index] = 'right'
+        body = body[1:]
+    rows = []
+    for line in body:
+        row = cells(line)[:len(header)]
+        rows.append(row + [''] * (len(header) - len(row)))
+    return header, aligns, rows
+
+
+def markdown_blocks(text):
+    """[(kind, content)] with kind 'text', 'code' (content: Code), 'table', 'math',
+    'chart', 'chart-pending' or 'image' (content: (description, source)).
+
+    ```chart blocks are charts (their JSON). An unclosed ``` block or formula (the reply
+    is still arriving) is shown as code, and an unclosed chart as 'chart-pending'.
     """
     blocks, prose, body, raw = [], [], [], []
     mode = close = None  # mode: 'code' | 'math'
@@ -101,7 +142,7 @@ def markdown_blocks(text):
         joined = '\n'.join(prose).strip('\n')
         for chunk in _TABLE.split(joined) if joined else []:
             if chunk.strip():
-                kind = 'code' if chunk.lstrip().startswith('|') else 'text'
+                kind = 'table' if chunk.lstrip().startswith('|') else 'text'
                 blocks.append((kind, chunk.strip('\n')))
         prose.clear()
 
@@ -117,7 +158,8 @@ def markdown_blocks(text):
         stripped = line.strip()
         if mode == 'code':
             if stripped.startswith('```'):
-                blocks.append(('chart' if language == 'chart' else 'code', '\n'.join(body)))
+                text = '\n'.join(body)
+                blocks.append(('chart', text) if language == 'chart' else ('code', Code(text, language)))
                 body.clear()
                 mode = None
             else:
@@ -159,7 +201,8 @@ def markdown_blocks(text):
             raw.append(line)
             body.append(content)
     if mode == 'code':
-        blocks.append(('chart-pending', '') if language == 'chart' else ('code', '\n'.join(body)))
+        blocks.append(('chart-pending', '') if language == 'chart'
+                      else ('code', Code('\n'.join(body), language)))
     elif mode == 'math':
         blocks.append(('code', '\n'.join(raw)))
     flush_prose()

@@ -3,7 +3,7 @@
 import time
 from pathlib import Path
 
-from gi.repository import Gdk, GLib, GObject, Gtk
+from gi.repository import Gdk, GLib, GObject, Gtk, Pango
 
 from ..claude.prompts import QUICK_ACTIONS
 from .widgets import Attachment
@@ -24,7 +24,9 @@ def clean_pasted(now=None):
 
 
 class Composer(Gtk.Box):
-    """Signals: submit(request) on send (request = '' or a quick action's); stop().
+    """Signals: submit(request) on send (request = '' or a quick action's), also while
+    the agent is busy (the window queues it); stop(); empty-enter() when Enter is pressed
+    with nothing written; send-now() and unqueue() from the queued message bar.
 
     last_message: callable returning the last text the user sent (for ↑), or None.
     """
@@ -32,6 +34,9 @@ class Composer(Gtk.Box):
     __gsignals__ = {
         'submit': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         'stop': (GObject.SignalFlags.RUN_FIRST, None, ()),
+        'empty-enter': (GObject.SignalFlags.RUN_FIRST, None, ()),
+        'send-now': (GObject.SignalFlags.RUN_FIRST, None, ()),
+        'unqueue': (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
     PLACEHOLDER = 'Preguntá algo…'
@@ -52,7 +57,7 @@ class Composer(Gtk.Box):
         self._quick = Gtk.Box(spacing=6)
         for label, prompt in QUICK_ACTIONS:
             button = Gtk.Button(label=label, css_classes=['pill', 'small-pill'])
-            button.connect('clicked', lambda b, p=prompt: self.busy or self.emit('submit', p))
+            button.connect('clicked', lambda b, p=prompt: self.emit('submit', p))
             self._quick.append(button)
         self._quick_scroller = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER,
                                                   propagate_natural_height=True,
@@ -84,6 +89,10 @@ class Composer(Gtk.Box):
         add_window = Gtk.MenuButton(icon_name='focus-windows-symbolic', popover=window_picker,
                                     tooltip_text='Agregar una ventana o la pantalla como contexto',
                                     valign=Gtk.Align.END, css_classes=['flat', 'circular'])
+        attach_file = Gtk.Button(icon_name='mail-attachment-symbolic', valign=Gtk.Align.END,
+                                 tooltip_text='Adjuntar archivos (también se pueden arrastrar)',
+                                 css_classes=['flat', 'circular'])
+        attach_file.connect('clicked', lambda b: self._choose_files())
         self._send = Gtk.Button(valign=Gtk.Align.END, css_classes=['circular'])
         self._send.connect('clicked',
                            lambda b: self.emit('stop') if self.busy else self.emit('submit', ''))
@@ -91,12 +100,31 @@ class Composer(Gtk.Box):
         row = Gtk.Box(spacing=6, css_classes=['composer'])
         row.append(capture)
         row.append(add_window)
+        row.append(attach_file)
         row.append(input_overlay)
         row.append(self._send)
         click = Gtk.GestureClick()  # the padding around the text also focuses it
         click.connect('released', lambda *a: self.focus())
         row.add_controller(click)
 
+        # A message written while the agent was busy: it goes as soon as the reply ends.
+        self._queued_label = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
+        send_now = Gtk.Button(label='Enviar ahora', valign=Gtk.Align.CENTER,
+                              tooltip_text='Detener la respuesta y enviar este mensaje',
+                              css_classes=['flat', 'small-pill'])
+        send_now.connect('clicked', lambda b: self.emit('send-now'))
+        unqueue = Gtk.Button(icon_name='document-edit-symbolic', valign=Gtk.Align.CENTER,
+                             tooltip_text='No enviarlo: devolverlo al cuadro de texto',
+                             css_classes=['flat', 'circular'])
+        unqueue.connect('clicked', lambda b: self.emit('unqueue'))
+        queued = Gtk.Box(spacing=6, css_classes=['queued'])
+        queued.append(Gtk.Image(icon_name='mail-send-symbolic', css_classes=['dim-label']))
+        queued.append(self._queued_label)
+        queued.append(send_now)
+        queued.append(unqueue)
+        self._queued = Gtk.Revealer(child=queued, transition_duration=150)
+
+        self.append(self._queued)
         self.append(self._attach_scroller)
         self.append(self._quick_scroller)
         self.append(row)
@@ -138,6 +166,18 @@ class Composer(Gtk.Box):
         self._sync()
         return text, attachments
 
+    def show_queued(self, text):
+        """Show the message waiting to be sent (None: there is none)."""
+        if text is not None:
+            first = text.strip().split('\n', 1)[0] or 'Adjuntos'
+            self._queued_label.set_markup(f'<b>En cola:</b> {GLib.markup_escape_text(first)}')
+            self._queued_label.set_tooltip_text('Se envía cuando termine la respuesta')
+        self._queued.set_reveal_child(text is not None)
+
+    @property
+    def queued_visible(self):
+        return self._queued.get_reveal_child()
+
     def set_busy(self, busy):
         self.busy = busy
         self._send.set_icon_name('media-playback-stop-symbolic' if busy else 'go-up-symbolic')
@@ -163,8 +203,10 @@ class Composer(Gtk.Box):
 
     def _on_key(self, _controller, keyval, _keycode, state):
         if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not state & Gdk.ModifierType.SHIFT_MASK:
-            if not self.busy:
+            if self.text.strip() or self.has_attachments:
                 self.emit('submit', '')
+            else:
+                self.emit('empty-enter')
             return True
         if keyval == Gdk.KEY_Up and not self.text:
             last = self.last_message()
@@ -172,6 +214,22 @@ class Composer(Gtk.Box):
                 self.set_text(last)
                 return True
         return False
+
+    def _choose_files(self):
+        dialog = Gtk.FileDialog(title='Adjuntar archivos')
+
+        def chosen(_dialog, result):
+            try:
+                files = dialog.open_multiple_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            for index in range(files.get_n_items()):
+                file = files.get_item(index)
+                if file.get_path():
+                    self.add_attachment(file.get_path(), file.get_basename())
+            self.focus()
+
+        dialog.open_multiple(self.get_root(), None, chosen)
 
     def _on_paste(self, view):
         """An image on the clipboard (a screenshot, an image copied in the browser) is

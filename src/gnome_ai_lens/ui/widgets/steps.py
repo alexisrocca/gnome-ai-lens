@@ -7,10 +7,11 @@ and opens to the full list. Each StepRow opens to what it ran and its output.
 
 from gi.repository import Adw, Gtk, Pango
 
-from ...claude.tools import tool_detail, tool_icon, tool_title
-from .common import code_block
+from ...claude.tools import tool_detail, tool_diff, tool_icon, tool_title
+from .common import code_block, diff_block, open_file, thumbnail
 
 OUTPUT_LIMIT = 4000
+SCROLL_LINES = 12  # output longer than this scrolls inside its box
 
 
 def _chevron():
@@ -71,15 +72,21 @@ class StepRow(Gtk.Box):
         header.connect('clicked', lambda b: self.toggle())
         self.append(header)
 
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=['step-body'])
-        if '\n' in detail or len(detail) > 60:
-            body.append(code_block(detail))
+        body = self._body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                                    css_classes=['step-body'])
+        diff = tool_diff(name, data)
+        if diff:
+            body.append(diff_block(diff))
+        elif '\n' in detail or len(detail) > 60:
+            body.append(code_block(detail, 'sh' if name == 'Bash' else ''))
         # Like a terminal: long lines scroll sideways instead of wrapping.
         self._output = Gtk.Label(xalign=0, yalign=0, selectable=True, focusable=False,
                                  label='Todavía sin resultado.',
                                  css_classes=['monospace', 'step-output'])
-        body.append(Gtk.ScrolledWindow(propagate_natural_height=True, max_content_height=240,
-                                       child=self._output, css_classes=['step-output-box']))
+        self._output_box = Gtk.ScrolledWindow(propagate_natural_height=True, max_content_height=240,
+                                              vscrollbar_policy=Gtk.PolicyType.NEVER,
+                                              child=self._output, css_classes=['step-output-box'])
+        body.append(self._output_box)
         self._revealer = Gtk.Revealer(child=body, transition_duration=150)
         self.append(self._revealer)
 
@@ -90,13 +97,22 @@ class StepRow(Gtk.Box):
     def toggle(self):
         _set_open(self._chevron, self._revealer, not self.expanded)
 
-    def done(self, output, error):
+    def done(self, output, error, images=()):
+        """The result: its text and, if the tool returned any, its images."""
         self.finished, self.error = True, bool(error)
+        for path in images:
+            button = Gtk.Button(child=thumbnail(path, 360, 220), tooltip_text='Abrir la imagen',
+                                halign=Gtk.Align.START, css_classes=['flat', 'thumb-button'])
+            button.connect('clicked', lambda b, p=path: open_file(b, p))
+            self._body.append(button)
         self._state.finish(error=self.error)
         output = (output or '').strip() or '(sin salida)'
         if len(output) > OUTPUT_LIMIT:
             output = output[:OUTPUT_LIMIT] + '\n…'
         self._output.set_text(output)
+        # A vertical scrollbar makes the box at least ~60 px tall: only for long output.
+        if output.count('\n') >= SCROLL_LINES:
+            self._output_box.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         if self.error:
             self._output.add_css_class('error')
             self.add_css_class('failed')

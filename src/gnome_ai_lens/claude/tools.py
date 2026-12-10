@@ -1,5 +1,7 @@
 """How Claude Code tool use is displayed and stored."""
 
+import base64
+import difflib
 import json
 
 # Tool name -> (what it does, in the chat's words; symbolic icon).
@@ -75,3 +77,53 @@ def clip(value, limit=4000):
     if isinstance(value, list):
         return [clip(v, limit) for v in value]
     return value
+
+
+def tool_diff(name, data):
+    """The change a tool makes, as unified diff lines ('+', '-', ' ', '@@'), or None."""
+    if name in ('Edit', 'MultiEdit') and 'diff' in data:  # Codex: already a unified diff
+        lines = data['diff'].splitlines()
+        return [line for line in lines if not line.startswith(('---', '+++', 'diff ', 'index '))][:400]
+    edits = data.get('edits') if name == 'MultiEdit' else [data] if name == 'Edit' else None
+    if edits:
+        lines = []
+        for edit in edits:
+            old = (edit.get('old_string') or '').splitlines()
+            new = (edit.get('new_string') or '').splitlines()
+            body = list(difflib.unified_diff(old, new, lineterm='', n=2))[2:]
+            lines += body or [f' {line}' for line in new]
+        return lines[:400]
+    if name == 'Write' and 'content' in data:
+        return ['+' + line for line in data['content'].splitlines()[:200]]
+    return None
+
+
+def tool_result_images(content):
+    """[(media type, bytes)] of the images in a tool_result (e.g. Read on a PNG)."""
+    images = []
+    for block in content if isinstance(content, list) else []:
+        if not isinstance(block, dict) or block.get('type') != 'image':
+            continue
+        source = block.get('source') or {}
+        if source.get('type') == 'base64':
+            try:
+                images.append((source.get('media_type', 'image/png'), base64.b64decode(source['data'])))
+            except (KeyError, ValueError):
+                continue
+    return images
+
+
+TODO_STATES = ('pending', 'in_progress', 'completed')
+
+
+def todo_items(data):
+    """[(text, state)] of a TodoWrite (state: pending, in_progress or completed)."""
+    items = []
+    for todo in data.get('todos') or []:
+        if not isinstance(todo, dict):
+            continue
+        state = todo.get('status') if todo.get('status') in TODO_STATES else 'pending'
+        active = state == 'in_progress' and todo.get('activeForm')
+        text = todo['activeForm'] if active else todo.get('content')
+        items.append((str(text or ''), state))
+    return items

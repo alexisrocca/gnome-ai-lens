@@ -8,7 +8,9 @@ reopen (--resume) → lost session (transcript) → reload from disk →
 preferences → context, usage limits and effort → capture request over D-Bus →
 window picker to a mock extension → formulas →
 idle timeout and --resume → ChatGPT → grouped steps, composer and a small window →
-charts and images in a reply.
+charts and images in a reply → reasoning, task list, diff, tool image, table and code →
+retry → queued message and permission keys → search → model menu → long conversation
+loaded on demand and smooth scrolling.
 """
 
 import os
@@ -25,11 +27,16 @@ from gnome_ai_lens.ui.preferences import PreferencesDialog
 from gnome_ai_lens.ui.widgets import (
     AssistantMessage,
     ChartBlock,
+    ChatNotice,
     ImageBlock,
     MathBlock,
     PermissionCard,
     StepGroup,
+    TableBlock,
+    TaskList,
+    ThinkingBlock,
 )
+from gnome_ai_lens.ui.widgets.common import GtkSource, HighlightedCode
 
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 
@@ -226,7 +233,7 @@ def step_status(app, win):
     if '%' not in bar._context_label.get_label():
         return False  # the context answer has not arrived yet
     print('Context, usage limits and effort')
-    check(bar._context_label.get_label().startswith('Contexto '), 'the context usage is shown')
+    check(bar._context_label.get_label().endswith('%'), 'the context usage is shown')
     check(bar._limit_label.get_visible() and '5 h' in bar._limit_label.get_label(),
           'the session usage limit is shown')
     check('Alto' in bar._effort_button.get_child().get_label(), 'the effort in effect is shown')
@@ -423,7 +430,8 @@ def step_codex_done(app, win):
     check(json.loads(Path(app.config_path).read_text())['provider'] == 'codex',
           'ChatGPT is remembered for new conversations')
     win.open_conversation(app.claude_conversation)
-    check(bar._provider_button.get_label() == 'Claude', 'reopening a Claude conversation switches back')
+    check(bar._provider_button.get_label() == 'Claude · Haiku',
+          f'reopening a Claude conversation switches back: {bar._provider_button.get_label()}')
     check(win.conversation.provider == 'claude', 'with its own agent')
     return True
 
@@ -516,6 +524,156 @@ def step_media_done(app, win):
     return True
 
 
+def step_rich(app, win):
+    print('Reasoning, tasks, diffs, tool images, tables and code')
+    win.set_provider('claude')  # the fake claude knows these commands
+    win.new_conversation()
+    win.send('THINK')
+
+
+def step_rich_todo(app, win):
+    [thinking] = [w for w in win.chat.children() if isinstance(w, ThinkingBlock)]
+    check(thinking.finished and not thinking.expanded, 'the reasoning is folded under one line')
+    check(thinking._preview.get_label() == 'First I look at the screen.', 'showing its first line')
+    thinking.toggle()
+    win.send('TODO')
+
+
+def step_rich_edit(app, win):
+    [tasks] = [w for w in win.chat.children() if isinstance(w, TaskList)]
+    check([state for _t, state in tasks.items] == ['completed', 'in_progress', 'pending'],
+          'the task list shows each state')
+    check(tasks.expanded, 'the latest task list is open')
+    win.send('EDIT')
+
+
+def step_rich_picture(app, win):
+    step = [w for w in win.chat.children() if isinstance(w, StepGroup)][-1].steps[-1]
+    check(step.name == 'Edit' and step._body.get_first_child().has_css_class('diff-block'),
+          'an edit shows its diff')
+    step.toggle()
+    win.send('PICTURE')
+
+
+def step_rich_table(app, win):
+    render(win, 'pasos-ricos.png')
+    step = [w for w in win.chat.children() if isinstance(w, StepGroup)][-1].steps[-1]
+    pictures = [c for c in step._body if isinstance(c, Gtk.Button)]
+    check(step.name == 'Read' and len(pictures) == 1, 'an image returned by a tool is shown')
+    win.send('SAY:Resumen:\n| Servicio | Estado |\n|:--|:-:|\n| nginx | **caído** |\n| db | ok |\n'
+             '```python\ndef hola():\n    return 1\n```')
+
+
+def step_rich_done(app, win):
+    [table] = blocks_of(win, TableBlock)
+    check((table.columns, table.rows) == (2, 2), 'a Markdown table is a table')
+    code = [b for b in blocks_of(win, Gtk.Overlay) if b.has_css_class('code-block')]
+    if GtkSource is not None:
+        check(code and isinstance(code[-1].get_child().get_last_child(), HighlightedCode),
+              'code is highlighted (GtkSourceView)')
+    render(win, 'enriquecido.png')
+    print('Retry')
+    win.send('FLAKY')
+
+
+def step_retry(app, win):
+    notices = [w for w in win.chat.children() if isinstance(w, ChatNotice)]
+    check(notices and notices[-1].has_css_class('chat-error'), 'the failure is shown as an error')
+    render(win, 'error.png')
+    win.activate_action('win.retry', None)
+    return True
+
+
+def step_retry_done(app, win):
+    check(items(win, 'assistant')[-1]['text'] == 'recovered', '"Reintentar" sent the message again')
+    print('Queued message and permission keys')
+    win.send('PERMISSION')
+
+
+def step_queue(app, win):
+    cards = [w for w in win.chat.children() if isinstance(w, PermissionCard) and w.pending]
+    if not cards:
+        return False
+    win.composer.set_text('después')
+    win.composer.emit('submit', '')
+    check(win.composer.queued_visible and win._queued[0] == 'después',
+          'a message written while busy waits in a queue')
+    render(win, 'cola.png')
+    win.composer.emit('empty-enter')
+    check(not cards[0].pending, 'Enter with nothing written allows the request')
+    return True
+
+
+def step_queue_done(app, win):
+    if items(win, 'user')[-1]['text'] != 'después':
+        return False  # the queued message has not gone yet
+    check(not win.composer.queued_visible, 'the queued message went when the reply ended')
+    print('Search')
+    win.activate_action('win.search', None)
+    win._search_entry.set_text('recovered')
+    return True
+
+
+def step_search(app, win):
+    current, total = win.chat.match_position
+    if not total:
+        return False  # search-changed is delayed
+    check(total >= 1 and win._search_count.get_label() == f'{current} de {total}',
+          f'the search finds the message: {win._search_count.get_label()}')
+    check(win.chat._matches[win.chat._match].has_css_class('search-current'), 'and marks it')
+    render(win, 'busqueda.png')
+    win._on_escape()
+    check(not win._search_bar.get_search_mode(), 'Esc closes the search first')
+    print('Model menu')
+    win.status_bar.activate_action('status.model', GLib.Variant('s', 'sonnet'))
+    return True
+
+
+def step_model(app, win):
+    import json
+    check(json.loads(Path(app.config_path).read_text())['model'] == 'sonnet', 'the model was saved')
+    check(win.status_bar._provider_button.get_label() == 'Claude · Sonnet', 'and shown next to Claude')
+    win.send('con sonnet')
+
+
+def step_model_done(app, win):
+    argv = last_argv()
+    check(argv[argv.index('--model') + 1] == 'sonnet', 'Claude Code restarted with that model')
+    print('Long conversation')
+    conv = win.history.new('claude')
+    conv.title = 'Larga'
+    conv.items = [{'kind': 'user' if i % 2 == 0 else 'assistant', 'text': f'mensaje {i}', 'images': []}
+                  for i in range(150)]
+    conv.save()
+    app.long = conv
+    win.open_conversation(conv)
+
+
+def step_long(app, win):
+    shown = len(list(win.chat.children()))
+    check(shown < 150 and win.chat.has_older, f'it opens with its latest items ({shown} of 150)')
+    win.chat.scroll_to(0)
+    check(win.chat.animating, 'scrolling is animated')
+    return True
+
+
+def step_long_top(app, win):
+    if win.chat.animating or win.chat.has_older and len(list(win.chat.children())) <= 60:
+        return False  # still scrolling, or the older items are on their way
+    check(len(list(win.chat.children())) > 60, 'older items appear when scrolling up')
+    win.chat.scroll_to_end()
+    return True
+
+
+def step_long_end(app, win):
+    if win.chat.animating:
+        return False
+    adj = win.chat._adj
+    check(adj.get_value() + adj.get_page_size() >= adj.get_upper() - 1, 'and it goes back to the end')
+    render(win, 'larga.png')
+    return True
+
+
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
          step_reopen_done, step_lost_done, step_wide, step_preferences, step_preferences_done,
          step_preferences_applied, step_status, step_effort, step_capture_request, step_math,
@@ -523,12 +681,15 @@ STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permi
          step_picker_screen_done, step_picker_failure, step_picker_failure_done, step_picker_empty,
          step_math_shot, step_math_theme,
          step_idle, step_idle_resumed, step_codex_permission, step_codex_done,
-         step_steps, step_steps_done, step_composer, step_small, step_media, step_media_done]
+         step_steps, step_steps_done, step_composer, step_small, step_media, step_media_done,
+         step_rich, step_rich_todo, step_rich_edit, step_rich_picture, step_rich_table, step_rich_done,
+         step_retry, step_retry_done, step_queue, step_queue_done, step_search, step_model,
+         step_model_done, step_long, step_long_top, step_long_end]
 
 
 def runner(app):
     win = app.window
-    if win.busy and STEPS[0] not in (step_permission, step_codex_permission):
+    if win.busy and STEPS[0] not in (step_permission, step_codex_permission, step_queue):
         return GLib.SOURCE_CONTINUE
     try:
         if STEPS[0](app, win) is False:
@@ -556,7 +717,7 @@ def main():
     def give_up():
         failures.append(f'hung at {STEPS[0].__name__ if STEPS else "?"}')
         app.quit()
-    GLib.timeout_add_seconds(60, give_up)
+    GLib.timeout_add_seconds(150, give_up)
     app.run(['gnome-ai-lens', '--show'])
     print(f'\n{"FAILED: " + ", ".join(failures) if failures else "All OK"}')
     return 1 if failures else 0

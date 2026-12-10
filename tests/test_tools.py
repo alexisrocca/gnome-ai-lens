@@ -3,8 +3,11 @@ import unittest
 from gnome_ai_lens.claude.tools import (
     DEFAULT_ICON,
     clip,
+    todo_items,
     tool_detail,
+    tool_diff,
     tool_icon,
+    tool_result_images,
     tool_result_text,
     tool_title,
 )
@@ -61,3 +64,40 @@ class ToolTitleTest(unittest.TestCase):
     def test_unknown_tools_keep_their_name(self):
         self.assertEqual(tool_title('Frobnicate'), 'Frobnicate')
         self.assertEqual(tool_icon('Frobnicate'), DEFAULT_ICON)
+
+
+class ToolDiffTest(unittest.TestCase):
+    def test_edit_is_a_unified_diff(self):
+        lines = tool_diff('Edit', {'old_string': 'a\nb\nc', 'new_string': 'a\nB\nc'})
+        self.assertIn('-b', lines)
+        self.assertIn('+B', lines)
+        self.assertTrue(lines[0].startswith('@@'))
+
+    def test_write_is_all_added(self):
+        self.assertEqual(tool_diff('Write', {'content': 'x\ny'}), ['+x', '+y'])
+
+    def test_codex_diff_without_headers(self):
+        diff = '--- a/f\n+++ b/f\n@@ -1 +1 @@\n-x\n+y'
+        self.assertEqual(tool_diff('Edit', {'diff': diff}), ['@@ -1 +1 @@', '-x', '+y'])
+
+    def test_other_tools_have_none(self):
+        self.assertIsNone(tool_diff('Bash', {'command': 'ls'}))
+
+
+class ToolImagesTest(unittest.TestCase):
+    def test_images_in_a_result(self):
+        content = [{'type': 'text', 'text': 'x'},
+                   {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg',
+                                                'data': 'aGk='}},
+                   'not a block']
+        self.assertEqual(tool_result_images(content), [('image/jpeg', b'hi')])
+        self.assertEqual(tool_result_images('text'), [])
+
+
+class TodoTest(unittest.TestCase):
+    def test_states_and_active_form(self):
+        data = {'todos': [{'content': 'Leer', 'status': 'completed'},
+                          {'content': 'Arreglar', 'status': 'in_progress', 'activeForm': 'Arreglando'},
+                          {'content': 'Probar', 'status': 'raro'}]}
+        self.assertEqual(todo_items(data), [('Leer', 'completed'), ('Arreglando', 'in_progress'),
+                                            ('Probar', 'pending')])

@@ -168,6 +168,31 @@ def tool_events(item: dict, started: bool) -> list[dict]:
          'is_error': failed}]}}]
 
 
+PLAN_STATES = {'pending': 'pending', 'inProgress': 'in_progress', 'completed': 'completed'}
+
+
+def plan_events(params: dict, plan_id: str) -> list[dict]:
+    """turn/plan/updated as a Claude Code TodoWrite (a tool use and its result), so the
+    plan is displayed as the same checklist."""
+    todos = [{'content': step.get('step', ''), 'status': PLAN_STATES.get(step.get('status'), 'pending')}
+             for step in params.get('plan') or [] if isinstance(step, dict)]
+    if not todos:
+        return []
+    return [{'type': 'assistant', 'message': {'content': [
+                {'type': 'tool_use', 'id': plan_id, 'name': 'TodoWrite', 'input': {'todos': todos}}]}},
+            {'type': 'user', 'message': {'content': [
+                {'type': 'tool_result', 'tool_use_id': plan_id, 'content': params.get('explanation') or '',
+                 'is_error': False}]}}]
+
+
+def models_event(result: dict | None) -> dict | None:
+    """model/list as a 'models' system event: [(id, display name)], visible ones only."""
+    models = [(m.get('id') or m.get('model'), m.get('displayName') or m.get('id'))
+              for m in (result or {}).get('data') or [] if not m.get('hidden')]
+    models = [(model_id, name) for model_id, name in models if model_id]
+    return {'type': 'system', 'subtype': 'models', 'models': models} if models else None
+
+
 def permission_request(method: str, params: dict, item: dict | None) -> dict:
     """An approval request as a Claude Code can_use_tool request. item: the tool use
     item it is about, if it already started."""

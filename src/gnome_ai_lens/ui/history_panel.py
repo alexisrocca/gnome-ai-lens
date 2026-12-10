@@ -61,6 +61,11 @@ class HistoryPanel(Adw.Bin):
     def __len__(self):
         return len(self._rows)
 
+    @property
+    def query(self):
+        """What the history search is filtering by ('' for nothing)."""
+        return self._query
+
     def set_conversations(self, conversations):
         self._list.remove_all()
         self._rows.clear()

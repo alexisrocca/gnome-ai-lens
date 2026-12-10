@@ -2,6 +2,20 @@
 
 ## Sin publicar
 
+- **Reintentar** desde el aviso de error: envía de nuevo el último mensaje con sus adjuntos.
+- **Razonamiento** visible (Claude y ChatGPT), plegado en una línea sobre la respuesta.
+- **Mensajes en cola** mientras el asistente responde, con *Enviar ahora* para detenerlo.
+- **Tablas** de Markdown como tablas, y código con su lenguaje y **resaltado de sintaxis**
+  (GtkSourceView 5, opcional). Las ediciones de archivos se muestran como **diff** en los
+  pasos y en los permisos.
+- **Lista de tareas** como checklist (TodoWrite de Claude y plan de ChatGPT); las imágenes
+  que devuelven las herramientas se muestran en el paso.
+- Permisos con el teclado: Enter con el campo vacío permite y Esc deniega.
+- **Archivos adjuntos** que no son imágenes, con un botón, arrastrándolos o pegándolos.
+- **Búsqueda en la conversación** (Ctrl+F) y **exportación a Markdown**.
+- **Selector de modelo** junto al del asistente; los modelos de ChatGPT se consultan a Codex.
+- Las conversaciones largas se cargan a medida que se desplazan, y el **desplazamiento es
+  suave** (al seguir la respuesta, al ir al final, en la búsqueda y con la rueda del mouse).
 - **Gráficos** en las respuestas: el asistente describe los datos en un bloque
   ` ```chart ` (JSON) y la ventana los dibuja con los colores del tema, sin ejecutar
   código ni pedir permisos. Barras, líneas, áreas, dispersión y torta; cada gráfico se

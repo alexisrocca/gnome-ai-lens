@@ -9,7 +9,8 @@ license=('MIT')
 depends=('python' 'python-gobject' 'gtk4' 'libadwaita' 'gnome-shell')
 optdepends=('claude-code: Claude Code CLI, unless installed with the official installer'
             'openai-codex: ChatGPT through the Codex CLI'
-            'python-matplotlib: render LaTeX formulas as images (otherwise shown as text)')
+            'python-matplotlib: render LaTeX formulas and charts as images (otherwise text and tables)'
+            'gtksourceview5: syntax highlighting in code blocks')
 makedepends=('git')
 conflicts=('claude-lens')
 replaces=('claude-lens')

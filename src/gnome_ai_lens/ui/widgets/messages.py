@@ -6,6 +6,7 @@ from ...rendering.markdown import markdown_blocks, text_markup
 from .common import code_block, copy_to_clipboard, markup_label, open_file, set_markup, thumbnail
 from .formula import MathBlock
 from .media import ChartBlock, ImageBlock
+from .table import TableBlock
 
 
 def _action_button(icon, label, tooltip):
@@ -44,8 +45,8 @@ def _copy_button(get_text, tooltip, icon_only=False):
 class UserMessage(Gtk.Box):
     """The user's bubble, with its captures; copy and edit appear beside it on hover."""
 
-    def __init__(self, text, shots):
-        """shots: [(path, source)]"""
+    def __init__(self, text, shots, files=()):
+        """shots: [(path, source)]; files: [(path, name)] attached files that are not images."""
         super().__init__(spacing=4, halign=Gtk.Align.END, margin_start=24,
                          css_classes=['user-message'])
         self.text = text
@@ -59,6 +60,12 @@ class UserMessage(Gtk.Box):
             if source:
                 bubble.append(Gtk.Label(label=source, xalign=1, ellipsize=Pango.EllipsizeMode.END,
                                         max_width_chars=40, css_classes=['caption', 'dim-label']))
+        for path, name in files:
+            chip = Gtk.Button(child=Adw.ButtonContent(icon_name='text-x-generic-symbolic', label=name),
+                              tooltip_text=f'Abrir {path}', halign=Gtk.Align.END,
+                              css_classes=['flat', 'file-chip'])
+            chip.connect('clicked', lambda b, p=path: open_file(b, p))
+            bubble.append(chip)
         if text:
             bubble.append(markup_label(GLib.markup_escape_text(text)))
             actions = Gtk.Box(valign=Gtk.Align.END, css_classes=['message-actions'])
@@ -93,7 +100,9 @@ class AssistantMessage(Gtk.Box):
     @staticmethod
     def _widget(kind, body):
         if kind == 'code':
-            return code_block(body)
+            return code_block(body, getattr(body, 'language', ''))
+        if kind == 'table':
+            return TableBlock(body)
         if kind == 'math':
             return MathBlock(body)
         if kind == 'chart':
@@ -142,7 +151,8 @@ class AssistantMessage(Gtk.Box):
 
 
 class ChatNotice(Gtk.Box):
-    """A note from the app (dimmed) or an error (in red), with an icon."""
+    """A note from the app (dimmed) or an error (in red), with an icon. Errors offer to
+    send the last message again."""
 
     def __init__(self, text, error=False):
         super().__init__(spacing=10, css_classes=['chat-notice', 'chat-error' if error else 'chat-note'])
@@ -151,3 +161,10 @@ class ChatNotice(Gtk.Box):
         label = markup_label(GLib.markup_escape_text(text))
         label.set_hexpand(True)
         self.append(label)
+        if error:
+            retry = Gtk.Button(child=Adw.ButtonContent(icon_name='view-refresh-symbolic',
+                                                       label='Reintentar'),
+                               action_name='win.retry', valign=Gtk.Align.CENTER,
+                               tooltip_text='Enviar de nuevo el último mensaje',
+                               css_classes=['flat', 'retry-button'])
+            self.append(retry)

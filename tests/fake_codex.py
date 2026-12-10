@@ -10,6 +10,8 @@ Reproduces what the real Codex app server does in the parts GNOME AI Lens uses
   if it starts with SAY:. HISTORY replies with the thread's previous messages.
 - If the text contains PERMISSION, it runs `touch` after asking for approval and
   replies according to the decision; with SLOW it waits for turn/interrupt.
+- THINK streams a reasoning summary before replying; PLAN updates the turn plan.
+- model/list offers two models.
 - After each reply: thread/tokenUsage/updated (more tokens with each message) and
   account/rateLimits/updated.
 - FAKE_CODEX_LOG=<file> records every message received (one JSON line) and stores
@@ -91,6 +93,21 @@ def turn(thread_id, turn_id, text, images):
     elif 'SLOW' in text:
         yield 'interrupt', None
         status, reply = 'interrupted', None
+    elif text == 'THINK':
+        reasoning = item('reasoning', f'rs-{turn_id}', summary=[], content=[])
+        notify('item/started', {'threadId': thread_id, 'turnId': turn_id, 'item': reasoning})
+        for chunk in ('**Looking** at it', ' carefully.'):
+            notify('item/reasoning/summaryTextDelta', {'threadId': thread_id, 'turnId': turn_id,
+                                                       'itemId': reasoning['id'], 'delta': chunk,
+                                                       'summaryIndex': 0})
+        notify('item/completed', {'threadId': thread_id, 'turnId': turn_id,
+                                  'item': dict(reasoning, summary=['**Looking** at it carefully.'])})
+        reply = 'thought'
+    elif text == 'PLAN':
+        notify('turn/plan/updated', {'threadId': thread_id, 'turnId': turn_id, 'explanation': None,
+                                     'plan': [{'step': 'Inspect', 'status': 'completed'},
+                                              {'step': 'Fix', 'status': 'inProgress'}]})
+        reply = 'planned'
     elif text == 'HISTORY':
         reply = 'history: ' + ' | '.join(threads().get(thread_id, []))
     elif text.startswith('SAY:'):
@@ -135,6 +152,12 @@ def main():
                 continue
         elif method == 'initialize':
             out({'id': request_id, 'result': {'userAgent': 'fake-codex/0', 'platformOs': 'linux'}})
+            continue
+        elif method == 'model/list':
+            out({'id': request_id, 'result': {'data': [
+                {'id': 'gpt-fast', 'displayName': 'GPT Fast', 'hidden': False, 'isDefault': True},
+                {'id': 'gpt-deep', 'displayName': 'GPT Deep', 'hidden': False},
+                {'id': 'gpt-old', 'displayName': 'GPT Old', 'hidden': True}]}})
             continue
         elif method == 'account/rateLimits/read':
             out({'id': request_id, 'result': {'rateLimits': rate_limits(0)}})

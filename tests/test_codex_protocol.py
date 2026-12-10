@@ -122,3 +122,24 @@ class ResultTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PlanAndModelsTest(unittest.TestCase):
+    def test_plan_is_a_todo_list(self):
+        events = protocol.plan_events({'plan': [{'step': 'A', 'status': 'completed'},
+                                                {'step': 'B', 'status': 'inProgress'},
+                                                {'step': 'C', 'status': 'pending'}]}, 'plan-1')
+        use = events[0]['message']['content'][0]
+        self.assertEqual((use['name'], use['id']), ('TodoWrite', 'plan-1'))
+        self.assertEqual([t['status'] for t in use['input']['todos']],
+                         ['completed', 'in_progress', 'pending'])
+        self.assertEqual(events[1]['message']['content'][0]['tool_use_id'], 'plan-1')
+
+    def test_empty_plan_shows_nothing(self):
+        self.assertEqual(protocol.plan_events({'plan': []}, 'p'), [])
+
+    def test_models_skip_hidden_ones(self):
+        event = protocol.models_event({'data': [{'id': 'a', 'displayName': 'A'},
+                                                {'id': 'b', 'displayName': 'B', 'hidden': True}]})
+        self.assertEqual(event, {'type': 'system', 'subtype': 'models', 'models': [('a', 'A')]})
+        self.assertIsNone(protocol.models_event(None))

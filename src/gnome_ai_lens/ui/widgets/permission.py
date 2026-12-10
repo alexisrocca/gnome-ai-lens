@@ -1,9 +1,9 @@
 """Permission request from the agent (Claude Code or Codex)."""
 
-from gi.repository import GLib, Gtk
+from gi.repository import GLib, Gtk, Pango
 
-from ...claude.tools import tool_detail
-from .common import code_block, markup_label
+from ...claude.tools import tool_detail, tool_diff
+from .common import code_block, diff_block, markup_label
 
 
 class PermissionCard(Gtk.Box):
@@ -27,11 +27,18 @@ class PermissionCard(Gtk.Box):
         why = request.get('description') or data.get('description')
         if why:
             self.append(markup_label(GLib.markup_escape_text(why), 'dim-label'))
-        self.append(code_block(tool_detail(request.get('tool_name', ''), data)))
+        tool = request.get('tool_name', '')
+        diff = tool_diff(tool, data)
+        self.append(diff_block(diff) if diff else
+                    code_block(tool_detail(tool, data), 'sh' if tool == 'Bash' else ''))
 
-        self._buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        self._buttons = Gtk.Box(spacing=8)
+        if on_answer:
+            self._buttons.append(Gtk.Label(label='Enter: permitir · Esc: denegar', xalign=0,
+                                           hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+                                           css_classes=['caption', 'dim-label']))
         self.deny_button = Gtk.Button(label='Denegar', css_classes=['destructive-action'])
-        self.deny_button.connect('clicked', lambda b: self._answer(False))
+        self.deny_button.connect('clicked', lambda b: self.deny())
         self._buttons.append(self.deny_button)
         rules = request.get('permission_suggestions') or []
         if rules:
@@ -40,13 +47,19 @@ class PermissionCard(Gtk.Box):
             always.connect('clicked', lambda b: self._answer(True, rules))
             self._buttons.append(always)
         self.allow_button = Gtk.Button(label='Permitir', css_classes=['suggested-action'])
-        self.allow_button.connect('clicked', lambda b: self._answer(True))
+        self.allow_button.connect('clicked', lambda b: self.allow())
         self._buttons.append(self.allow_button)
         self.append(self._buttons)
 
     @property
     def pending(self):
         return self._buttons.get_parent() is not None
+
+    def allow(self):
+        self._answer(True)
+
+    def deny(self):
+        self._answer(False)
 
     def _answer(self, allow, rules=None):
         self.close('Permitido' if allow else 'Denegado')

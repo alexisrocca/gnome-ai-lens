@@ -109,7 +109,7 @@ class ControllerTest(ControllerCase):
         self.assertEqual(items[1]['verdict'], 'Permitido')
         self.assertEqual(items[2]['output'], 'hecho')
         self.assertEqual(items[3]['text'], 'allowed')
-        self.assertEqual(self.view.named('finish_tool')[0][1:], ('hecho', False))
+        self.assertEqual(self.view.named('finish_tool')[0][1:], ('hecho', False, []))
 
     def test_permission_denied(self):
         self.controller.send('PERMISSION')
@@ -222,6 +222,59 @@ class ControllerTest(ControllerCase):
         self.assertEqual(self.last('show_effort'), 'medium')
         self.assertEqual(self.controller.config['effort'], 'medium')
 
+
+
+class RichRepliesTest(ControllerCase):
+    """Reasoning, retries, attached files, tool images and the model, with Claude."""
+
+    def test_thinking_is_shown_and_saved(self):
+        self.turn('THINK')
+        self.assertEqual(self.kinds(), ['user', 'thinking', 'assistant'])
+        thought = 'First I look at the screen.\nThen I answer.'
+        self.assertEqual(self.controller.conversation.items[1]['text'], thought)
+        self.assertEqual(''.join(c[0] for c in self.view.named('append_thinking')), thought)
+        self.assertEqual(len(self.view.named('begin_thinking')), len(self.view.named('end_thinking')))
+
+    def test_retry_sends_the_last_message_again(self):
+        self.turn('FLAKY')
+        self.assertEqual(self.kinds(), ['user', 'error'])
+        self.assertTrue(self.controller.retry())
+        self.assertTrue(run_until(lambda: not self.controller.busy))
+        self.assertEqual(self.kinds(), ['user', 'error', 'assistant'], 'no second user message')
+        self.assertEqual(self.controller.conversation.items[-1]['text'], 'recovered')
+
+    def test_retry_needs_a_message(self):
+        self.assertFalse(self.controller.retry())
+
+    def test_text_file_goes_inside_the_message(self):
+        note = self.fake.dir / 'nota.txt'
+        note.write_text('contenido de la nota')
+        self.turn('resumilo', [(str(note), 'nota.txt')])
+        user, reply = self.controller.conversation.items
+        self.assertEqual(user['files'], [{'path': str(note), 'name': 'nota.txt'}])
+        self.assertIn('contenido de la nota', reply['text'])
+
+    def test_other_files_go_as_a_path(self):
+        data = self.fake.dir / 'datos.bin'
+        data.write_bytes(b'\0\1\2')
+        self.turn('miralo', [(str(data), 'datos.bin')])
+        self.assertIn(f'[Archivo adjunto: {data}', self.controller.conversation.items[-1]['text'])
+
+    def test_tool_images_are_saved(self):
+        self.turn('PICTURE')
+        tool = next(i for i in self.controller.conversation.items if i['kind'] == 'tool')
+        [name] = tool['images']
+        self.assertTrue((self.controller.conversation.media_dir / name).exists())
+        self.assertEqual(self.view.named('finish_tool')[-1][3],
+                         [self.controller.conversation.media_dir / name])
+
+    def test_model_change_restarts_in_the_same_conversation(self):
+        self.turn('hola')
+        self.assertTrue(self.controller.set_model('haiku'))
+        self.turn('chau')
+        argv = self.fake.last_argv()
+        self.assertEqual(argv[argv.index('--model') + 1], 'haiku')
+        self.assertEqual(argv[argv.index('--resume') + 1], self.controller.conversation.session_id)
 
 
 class CodexControllerTest(ControllerCase):
@@ -379,6 +432,22 @@ class CodexControllerTest(ControllerCase):
         self.assertFalse(self.controller.set_provider('claude'))
         self.controller.interrupt()
         self.assertTrue(run_until(lambda: not self.controller.busy))
+
+    def test_reasoning_and_plan(self):
+        self.turn('THINK')
+        self.assertEqual(self.controller.conversation.items[1],
+                         {'kind': 'thinking', 'text': '**Looking** at it carefully.'})
+        self.turn('PLAN')
+        plan = [i for i in self.controller.conversation.items if i['kind'] == 'tool'][-1]
+        self.assertEqual(plan['name'], 'TodoWrite')
+        self.assertEqual([t['status'] for t in plan['input']['todos']], ['completed', 'in_progress'])
+
+    def test_models_are_reported(self):
+        self.controller.prestart()
+        self.assertTrue(run_until(lambda: self.view.named('show_models')))
+        provider, models = self.view.named('show_models')[-1]
+        self.assertEqual(provider.id, 'codex')
+        self.assertEqual(models, [('gpt-fast', 'GPT Fast'), ('gpt-deep', 'GPT Deep')])
 
     def test_limits_are_kept_per_agent(self):
         self.turn('hello')

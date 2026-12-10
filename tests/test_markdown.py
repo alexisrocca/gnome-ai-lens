@@ -1,7 +1,7 @@
 import re
 import unittest
 
-from gnome_ai_lens.rendering.markdown import inline_markup, markdown_blocks, text_markup
+from gnome_ai_lens.rendering.markdown import inline_markup, markdown_blocks, parse_table, text_markup
 
 from gi.repository import Pango
 
@@ -54,10 +54,20 @@ class BlocksTest(unittest.TestCase):
         self.assertEqual(markdown_blocks('hola\n```py\nprint(1)'),
                          [('text', 'hola'), ('code', 'print(1)')])
 
-    def test_table_becomes_code(self):
+    def test_table_is_its_own_block(self):
         blocks = markdown_blocks('intro\n| a | b |\n|---|---|\n| 1 | 2 |\nfin')
-        self.assertEqual([kind for kind, _ in blocks], ['text', 'code', 'text'])
+        self.assertEqual([kind for kind, _ in blocks], ['text', 'table', 'text'])
         self.assertTrue(blocks[1][1].startswith('| a | b |'))
+
+    def test_table_cells_and_alignment(self):
+        header, aligns, rows = parse_table('| a | b | c |\n|:--|:-:|--:|\n| 1 | x\\|y |\n')
+        self.assertEqual(header, ['a', 'b', 'c'])
+        self.assertEqual(aligns, ['left', 'center', 'right'])
+        self.assertEqual(rows, [['1', 'x|y', '']])
+
+    def test_code_keeps_its_language(self):
+        [(kind, code)] = markdown_blocks('```Python\nx = 1\n```')
+        self.assertEqual((kind, code, code.language), ('code', 'x = 1', 'python'))
 
     def test_empty(self):
         self.assertEqual(markdown_blocks(''), [])

@@ -20,18 +20,22 @@ class Provider:
     binary: Callable[[], str]
     efforts: tuple[str, ...]           # effort levels, from least to most thinking
     effort_key: str                    # configuration key of the chosen effort
+    model_key: str                     # configuration key of the chosen model
+    models: tuple[tuple[str, str], ...]  # (id, name) known ahead; Codex reports its own
     compacts: str                      # what happens when the context window fills up
     context_hint: str                  # when the context usage becomes known
     limits_hint: str                   # when the plan usage limits become known
 
 
 CLAUDE = Provider(
-    'claude', 'Claude', 'Claude Code', ClaudeSession, claude_bin, CLAUDE_EFFORTS, 'effort',
+    'claude', 'Claude', 'Claude Code', ClaudeSession, claude_bin, CLAUDE_EFFORTS, 'effort', 'model',
+    (('opus', 'Opus'), ('sonnet', 'Sonnet'), ('haiku', 'Haiku')),
     compacts='Al llenarse, Claude Code resume la conversación automáticamente.',
     context_hint='Se calcula cuando Claude Code se inicia en esta conversación.',
     limits_hint='Se muestran después del primer mensaje que se envíe.')
 CODEX = Provider(
     'codex', 'ChatGPT', 'Codex', CodexSession, codex_bin, CODEX_EFFORTS, 'codex_effort',
+    'codex_model', (),
     compacts='Al llenarse, Codex resume la conversación automáticamente.',
     context_hint='Se calcula después de la primera respuesta en esta conversación.',
     limits_hint='Se muestran cuando Codex se inicia.')

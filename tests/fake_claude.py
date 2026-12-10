@@ -9,6 +9,9 @@ network and no cost:
 - If the text contains PERMISSION, it asks permission for a Bash command and
   replies according to the decision.
 - STEPS runs three tools in a row (Read, Grep and a failing Bash) and then replies.
+- THINK streams a thinking block before replying; TODO writes a task list (TodoWrite);
+  EDIT edits a file (Edit); PICTURE reads an image (a tool result with an image).
+- FLAKY fails the first time it is sent in a session and works when sent again.
 - With --resume <MISSING_SESSION> it fails like the real one: "No conversation found".
 - Answers get_context_usage (more tokens with each message), get_settings and
   apply_flag_settings (effortLevel; the default is "high", or --effort), and sends
@@ -81,6 +84,32 @@ def text_reply(reply):
          'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': reply}]}})
 
 
+PIXEL_PNG = ('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQ'
+             'AAAABJRU5ErkJggg==')
+
+
+def tool(tool_id, name, tool_input, output, failed=False):
+    """A tool use and its result (output: text or a list of content blocks)."""
+    out({'type': 'assistant', 'session_id': session, 'parent_tool_use_id': None,
+         'message': {'role': 'assistant', 'content': [
+             {'type': 'tool_use', 'id': tool_id, 'name': name, 'input': tool_input}]}})
+    out({'type': 'user', 'session_id': session, 'parent_tool_use_id': None,
+         'message': {'role': 'user', 'content': [
+             {'type': 'tool_result', 'tool_use_id': tool_id, 'is_error': failed, 'content': output}]}})
+
+
+def thinking(text):
+    out({'type': 'stream_event', 'session_id': session, 'parent_tool_use_id': None,
+         'event': {'type': 'content_block_start', 'index': 0,
+                   'content_block': {'type': 'thinking', 'thinking': ''}}})
+    for chunk in (text[:10], text[10:]):
+        out({'type': 'stream_event', 'session_id': session, 'parent_tool_use_id': None,
+             'event': {'type': 'content_block_delta', 'index': 0,
+                       'delta': {'type': 'thinking_delta', 'thinking': chunk}}})
+    out({'type': 'stream_event', 'session_id': session, 'parent_tool_use_id': None,
+         'event': {'type': 'content_block_stop', 'index': 0}})
+
+
 def ask_permission():
     """Asks permission for a Bash command; returns True if the user allowed it."""
     request_id = str(uuid.uuid4())
@@ -148,6 +177,31 @@ for line in sys.stdin:
                  {'type': 'tool_result', 'tool_use_id': 'toolu_1', 'is_error': not allowed,
                   'content': 'hecho' if allowed else 'The user denied this permission.'}]}})
         reply = 'allowed' if allowed else 'denied'
+    elif text == 'THINK':
+        thinking('First I look at the screen.\nThen I answer.')
+        reply = 'thought'
+    elif text == 'TODO':
+        tool('toolu_todo', 'TodoWrite', {'todos': [
+            {'content': 'Read the logs', 'status': 'completed', 'activeForm': 'Reading the logs'},
+            {'content': 'Fix the bug', 'status': 'in_progress', 'activeForm': 'Fixing the bug'},
+            {'content': 'Run the tests', 'status': 'pending', 'activeForm': 'Running the tests'}]},
+             'Todos have been modified successfully')
+        reply = 'planned'
+    elif text == 'EDIT':
+        tool('toolu_edit', 'Edit', {'file_path': '/tmp/app.py', 'old_string': 'x = 1\ny = 2',
+                                    'new_string': 'x = 1\ny = 3'}, 'The file has been updated.')
+        reply = 'edited'
+    elif text == 'PICTURE':
+        tool('toolu_pic', 'Read', {'file_path': '/tmp/pixel.png'}, [
+            {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': PIXEL_PNG}}])
+        reply = 'seen'
+    elif text == 'FLAKY' and 'FLAKY' not in history():
+        history(add='FLAKY')
+        out({'type': 'result', 'subtype': 'error_during_execution', 'is_error': True,
+             'session_id': session, 'errors': ['Overloaded']})
+        continue
+    elif text == 'FLAKY':
+        reply = 'recovered'
     elif text == 'STEPS':
         steps = [('Read', {'file_path': '/etc/hostname'}, 'host', False),
                  ('Grep', {'pattern': 'TODO', 'path': '/tmp'}, 'a.py:1: TODO', False),

@@ -42,10 +42,10 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `claude/protocol.py` | Funciones puras para construir los mensajes stream-json e interpretar los resultados. |
 | `claude/session.py` | Ciclo de vida del proceso: inicio, lectura en hilos dedicados, entrega de eventos en el hilo de GTK, `--resume` y cierre por inactividad. |
 | `claude/prompts.py` | Prompt de sistema, acciones rápidas, etiquetas de captura y transcripción. |
-| `claude/tools.py` | Descripción, nombre legible, ícono y recorte del uso de herramientas. |
+| `claude/tools.py` | Descripción, nombre legible, ícono, diff, imágenes del resultado, lista de tareas y recorte del uso de herramientas. |
 | `claude/usage.py` | Interpretación del uso de contexto (`get_context_usage`), los límites del plan (`rate_limit_event`) y el esfuerzo vigente (`get_settings`). |
 | `codex/command.py` | Ubicación del ejecutable `codex` y argumentos (`app-server`). |
-| `codex/protocol.py` | Funciones puras: mensajes JSON-RPC de Codex y su traducción a eventos de Claude Code (respuestas, herramientas, permisos, contexto y límites). |
+| `codex/protocol.py` | Funciones puras: mensajes JSON-RPC de Codex y su traducción a eventos de Claude Code (respuestas, razonamiento, herramientas, plan como lista de tareas, permisos, modelos, contexto y límites). |
 | `codex/session.py` | `CodexSession`, subclase de `ClaudeSession`: reutiliza el manejo del proceso, abre el *thread* con el primer mensaje y emite los eventos que espera el controlador. |
 | `conversation/providers.py` | Los asistentes disponibles (Claude y ChatGPT): nombre, programa, sesión, niveles de esfuerzo y textos. |
 | `conversation/history.py` | `Conversation` y `History`: un JSON y una carpeta de capturas por conversación, títulos y transcripción. |
@@ -56,13 +56,13 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `rendering/latex_markup.py` | Conversión de una fórmula en markup de Pango con Unicode (fórmulas en línea y alternativa). |
 | `desktop/capture.py` | Solicitud de capturas a la extensión por D-Bus (zona, ventana abierta o pantalla completa) o, en su defecto, al portal. |
 | `desktop/shortcuts.py` | Acceso a los atajos globales, almacenados en el schema de la extensión. |
-| `desktop/images.py` | Lectura y reducción de capturas. |
+| `desktop/images.py` | Lectura y reducción de capturas, y texto que recibe el asistente por cada archivo adjunto. |
 | `ui/window.py` | Construcción de la ventana e implementación de `ConversationView`. |
 | `ui/chat_view.py` · `composer.py` · `history_panel.py` · `preferences.py` | Componentes de la ventana. |
 | `ui/window_picker.py` | Lista de ventanas abiertas para adjuntar una como contexto. |
 | `ui/status_bar.py` | Barra inferior: selectores de asistente y de esfuerzo, anillo de contexto y detalle de los límites de uso. |
 | `ui/formatting.py` | Textos de presentación sin GTK (fechas, tokens, porcentajes, niveles de esfuerzo). |
-| `ui/widgets/` | Un widget por archivo: mensajes y avisos, fórmulas, gráficos e imágenes (`media.py`), pasos agrupados (`steps.py`), permisos y adjuntos. |
+| `ui/widgets/` | Un widget por archivo: mensajes y avisos, fórmulas, gráficos e imágenes (`media.py`), pasos agrupados (`steps.py`), razonamiento (`thinking.py`), lista de tareas (`tasks.py`), tablas (`table.py`), permisos y adjuntos. `common.py` reúne el código resaltado (GtkSourceView, opcional) y los diffs. |
 
 La extensión sigue el mismo criterio: `capture.js` (selección y captura de la zona),
 `windows.js` (lista de ventanas abiertas y captura de una ventana o de la pantalla),

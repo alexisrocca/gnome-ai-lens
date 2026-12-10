@@ -18,8 +18,116 @@
   border-radius: 8px;
 }
 
-.code-block label {
+.code-block .code-text {
   padding: 8px 40px 8px 10px;
+}
+
+.code-block .code-language {
+  padding: 6px 10px 0;
+}
+
+.code-block textview.code-view,
+.code-block textview.code-view text {
+  background: transparent;
+}
+
+.code-block .block-copy {
+  margin: 2px;
+}
+
+/* Diffs: removed lines in red, added ones in green, hunks dimmed. */
+.diff-block {
+  padding: 6px 0;
+}
+
+.diff-line {
+  padding: 0 40px 0 10px;
+  font-size: 0.9em;
+}
+
+.diff-add {
+  background-color: color-mix(in srgb, var(--success-bg-color) 18%, transparent);
+  color: var(--success-color);
+}
+
+.diff-del {
+  background-color: color-mix(in srgb, var(--error-bg-color) 16%, transparent);
+  color: var(--error-color);
+}
+
+.diff-hunk {
+  color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+/* Markdown tables. */
+.md-table {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.md-cell {
+  padding: 6px 12px;
+}
+
+.md-head {
+  font-weight: bold;
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.md-even {
+  background-color: color-mix(in srgb, currentColor 3%, transparent);
+}
+
+.md-table .block-copy {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.md-table:hover .block-copy,
+.md-table .block-copy:focus-visible {
+  opacity: 1;
+}
+
+/* Reasoning, folded like a step. */
+.thinking-text {
+  margin: 2px 0 6px 24px;
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in srgb, currentColor 12%, transparent);
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  font-size: 0.95em;
+}
+
+/* Task list (TodoWrite, Codex plan). */
+.task-list {
+  padding: 6px 12px 10px;
+}
+
+.task-header {
+  margin: 0 -4px;
+}
+
+.task-rows {
+  margin: 4px 0 0 4px;
+}
+
+.task-completed label {
+  color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.task-completed .task-icon {
+  color: var(--success-color);
+}
+
+.task-in-progress .task-icon {
+  color: var(--accent-color);
+}
+
+.task-in-progress label {
+  font-weight: 600;
+}
+
+.task-pending .task-icon {
+  opacity: 0.45;
 }
 
 .math-block {
@@ -259,4 +367,29 @@ levelbar block.usage-critical {
 
 .usage-critical {
   color: var(--error-color);
+}
+
+/* Composer: a message waiting for the reply to end. */
+.queued {
+  padding: 4px 6px 4px 12px;
+  border-radius: 14px;
+  background-color: color-mix(in srgb, var(--accent-bg-color) 12%, transparent);
+}
+
+.file-chip {
+  padding: 2px 8px;
+  min-height: 0;
+  font-weight: normal;
+}
+
+.retry-button {
+  padding: 2px 10px;
+  min-height: 0;
+  color: var(--error-color);
+}
+
+/* The search result being shown. */
+.search-current {
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 60%, transparent);
 }

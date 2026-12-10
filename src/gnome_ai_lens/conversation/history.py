@@ -3,9 +3,10 @@
 Each conversation is `<dir>/<id>.json` plus a `<dir>/<id>/` directory with its
 captures. Items (`items`) are dictionaries with a `kind`:
 
-    user        text, images: [{file, source}]
+    user        text, images: [{file, source}], files: [{path, name}]
     assistant   text
-    tool        name, input, output?, error?
+    thinking    text (the agent's reasoning, as far as it shows it)
+    tool        name, input, output?, error?, images: [file]
     permission  request: {tool_name, display_name, input, description}, verdict
     error/note  text
 """
@@ -19,7 +20,7 @@ import uuid
 from pathlib import Path
 
 from ..claude.prompts import QUICK_LABELS
-from ..claude.tools import tool_detail
+from ..claude.tools import todo_items, tool_detail, tool_title
 
 log = logging.getLogger(__name__)
 FORMAT_VERSION = 1
@@ -73,6 +74,14 @@ class Conversation:
         (self.media_dir / name).write_bytes(png)
         return name
 
+    def save_media(self, data, media_type='image/png'):
+        """Store an image of any type (e.g. returned by a tool); returns the file name."""
+        self.media_dir.mkdir(parents=True, exist_ok=True)
+        extension = {'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp'}.get(media_type, 'png')
+        name = f'{uuid.uuid4().hex[:12]}.{extension}'
+        (self.media_dir / name).write_bytes(data)
+        return name
+
     def delete(self):
         self.path.unlink(missing_ok=True)
         shutil.rmtree(self.media_dir, ignore_errors=True)
@@ -89,7 +98,8 @@ class Conversation:
             kind = item.get('kind')
             if kind == 'user':
                 shots = len(item.get('images') or [])
-                lines.append('Usuario: ' + (f'[{shots} captura(s)] ' if shots else '')
+                files = ''.join(f"[archivo {f['path']}] " for f in item.get('files') or [])
+                lines.append('Usuario: ' + (f'[{shots} captura(s)] ' if shots else '') + files
                              + (item.get('text') or ''))
             elif kind == 'assistant':
                 lines.append(f"{assistant}: {item['text']}")
@@ -97,6 +107,34 @@ class Conversation:
                 detail = tool_detail(item['name'], item.get('input') or {}).split('\n', 1)[0]
                 lines.append(f"[{assistant} usó {item['name']}: {detail[:200]}]")
         return '\n\n'.join(lines)[-limit:]
+
+    def to_markdown(self, assistant='Claude', media='.'):
+        """The conversation as a Markdown document; captures are linked as
+        <media>/<file> (the caller copies media_dir there)."""
+        when = time.strftime('%d/%m/%Y %H:%M', time.localtime(self.created))
+        parts = [f'# {self.title or "Conversación"}', f'*{assistant} · {when}*']
+        for item in self.items:
+            kind = item.get('kind')
+            if kind == 'user':
+                body = [f"![{shot.get('source') or 'Captura'}]({media}/{shot['file']})"
+                        for shot in item.get('images') or []]
+                body += [f"📎 `{f['path']}`" for f in item.get('files') or []]
+                if item.get('text'):
+                    body.append('\n'.join('> ' + line for line in item['text'].splitlines()))
+                parts.append('**Usuario**\n\n' + '\n\n'.join(body))
+            elif kind == 'assistant':
+                parts.append(f'**{assistant}**\n\n{item["text"]}')
+            elif kind == 'tool' and item['name'] == 'TodoWrite':
+                marks = {'completed': '[x]', 'in_progress': '[~]', 'pending': '[ ]'}
+                parts.append('\n'.join(f'- {marks[state]} {text}'
+                                       for text, state in todo_items(item.get('input') or {})))
+            elif kind == 'tool':
+                detail = tool_detail(item['name'], item.get('input') or {}).split('\n', 1)[0]
+                failed = ' (error)' if item.get('error') else ''
+                parts.append(f"- *{tool_title(item['name'])}*{failed}: `{detail[:200]}`")
+            elif kind in ('error', 'note'):
+                parts.append(f"> **{'Error' if kind == 'error' else 'Nota'}:** {item.get('text', '')}")
+        return '\n\n'.join(parts) + '\n'
 
 
 class History:

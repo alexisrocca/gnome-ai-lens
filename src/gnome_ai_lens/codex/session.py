@@ -9,6 +9,7 @@ the process ahead of time leaves nothing behind in Codex's history.
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Callable
 
 from gi.repository import GLib
@@ -45,6 +46,7 @@ class CodexSession(ClaudeSession):
         self._context: dict | None = None
         self._items: dict[str, dict] = {}                 # tool use items in progress
         self._replies: dict[str, bool] = {}               # agent message id -> got deltas
+        self._reasoning: dict[str, bool] = {}             # reasoning item id -> got deltas
         self._last_error: str | None = None
 
     # --- ClaudeSession interface
@@ -57,6 +59,7 @@ class CodexSession(ClaudeSession):
         self._call('initialize', protocol.initialize(__version__))
         self._write(protocol.notification('initialized'))
         self._call('account/rateLimits/read', None, self._on_rate_limits_read)
+        self._call('model/list', {}, self._on_models)
 
     def stop(self) -> None:
         super().stop()
@@ -182,6 +185,11 @@ class CodexSession(ClaudeSession):
             self._stop_turn = False
             self.interrupt()
 
+    def _on_models(self, result: dict | None, _error: str | None) -> None:
+        event = protocol.models_event(result)
+        if event:
+            self._emit(event)
+
     def _on_rate_limits_read(self, result: dict | None, _error: str | None) -> None:
         if result and result.get('rateLimits'):
             self._emit(protocol.rate_limit_event(result['rateLimits']))
@@ -226,6 +234,16 @@ class CodexSession(ClaudeSession):
             if params.get('itemId') in self._replies:
                 self._replies[params['itemId']] = True
                 self._text_event('content_block_delta', params.get('delta') or '')
+        elif method == 'item/reasoning/summaryTextDelta':
+            if params.get('itemId') in self._reasoning:
+                self._reasoning[params['itemId']] = True
+                self._text_event('content_block_delta', params.get('delta') or '', 'thinking')
+        elif method == 'item/reasoning/summaryPartAdded':
+            if self._reasoning.get(params.get('itemId')):
+                self._text_event('content_block_delta', '\n\n', 'thinking')
+        elif method == 'turn/plan/updated':
+            for event in protocol.plan_events(params, f'codex-plan-{uuid.uuid4().hex[:12]}'):
+                self._emit(event)
         elif method == 'item/completed':
             self._on_item(item, started=False)
         elif method == 'turn/completed':
@@ -233,6 +251,7 @@ class CodexSession(ClaudeSession):
             self._stop_turn = False
             self._items.clear()
             self._replies.clear()
+            self._reasoning.clear()
             self._emit(protocol.turn_result(params.get('turn') or {}, self._last_error))
         elif method == 'error' and not params.get('willRetry'):
             self._last_error = (params.get('error') or {}).get('message')
@@ -256,6 +275,17 @@ class CodexSession(ClaudeSession):
                     self._text_event('content_block_delta', item['text'])  # never streamed
                 self._text_event('content_block_stop')
             return
+        if item.get('type') == 'reasoning':
+            if started:
+                self._reasoning[item_id] = False
+                self._text_event('content_block_start', block='thinking')
+            elif item_id in self._reasoning:
+                summary = '\n\n'.join(part if isinstance(part, str) else part.get('text', '')
+                                       for part in item.get('summary') or [])
+                if not self._reasoning.pop(item_id) and summary:
+                    self._text_event('content_block_delta', summary, 'thinking')  # never streamed
+                self._text_event('content_block_stop')
+            return
         if item.get('type') == 'webSearch' and started:
             return  # the query is only known once it ends: show it then
         if started:
@@ -268,10 +298,13 @@ class CodexSession(ClaudeSession):
         for event in protocol.tool_events(item, started):
             self._emit(event)
 
-    def _text_event(self, kind: str, text: str = '') -> None:
+    def _text_event(self, kind: str, text: str = '', block: str = 'text') -> None:
+        """A Claude Code stream event for a text or thinking block."""
         event = {'type': kind}
         if kind == 'content_block_start':
-            event['content_block'] = {'type': 'text'}
+            event['content_block'] = {'type': block}
+        elif kind == 'content_block_delta' and block == 'thinking':
+            event['delta'] = {'type': 'thinking_delta', 'thinking': text}
         elif kind == 'content_block_delta':
             event['delta'] = {'type': 'text_delta', 'text': text}
         self._emit({'type': 'stream_event', 'event': event})

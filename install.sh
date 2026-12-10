@@ -116,9 +116,15 @@ PY
   ok "GTK 4 y libadwaita"
 
   if python3 -c 'import matplotlib.mathtext' 2>/dev/null; then
-    ok "matplotlib (fórmulas LaTeX como imagen)"
+    ok "matplotlib (fórmulas LaTeX y gráficos como imagen)"
   else
-    warn "Sin matplotlib, las fórmulas LaTeX se muestran como texto: sudo pacman -S python-matplotlib"
+    warn "Sin matplotlib, las fórmulas LaTeX se muestran como texto y los gráficos como tabla: sudo pacman -S python-matplotlib"
+  fi
+
+  if python3 -c "import gi; gi.require_version('GtkSource', '5')" 2>/dev/null; then
+    ok "GtkSourceView 5 (resaltado de sintaxis en el código)"
+  else
+    warn "Sin GtkSourceView 5, el código se muestra sin resaltado: sudo pacman -S gtksourceview5"
   fi
 
   local agents=0

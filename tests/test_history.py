@@ -112,3 +112,32 @@ class WhenTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MarkdownExportTest(unittest.TestCase):
+    def test_conversation_as_markdown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            conv = History(tmp).new()
+            conv.title = 'Error 502'
+            name = conv.save_media(b'jpg', 'image/jpeg')
+            self.assertTrue(name.endswith('.jpg'))
+            conv.items = [
+                {'kind': 'user', 'text': '¿Qué es?\nAyuda',
+                 'images': [{'file': 'a.png', 'source': 'Firefox'}]},
+                {'kind': 'thinking', 'text': 'privado'},
+                {'kind': 'tool', 'name': 'Bash', 'input': {'command': 'curl x'}, 'output': '',
+                 'error': True},
+                {'kind': 'tool', 'name': 'TodoWrite', 'input': {'todos': [
+                    {'content': 'Ver', 'status': 'completed'},
+                    {'content': 'Arreglar', 'status': 'pending'}]}},
+                {'kind': 'assistant', 'text': 'Es un **gateway** caído.'},
+                {'kind': 'error', 'text': 'Overloaded'}]
+            text = conv.to_markdown('Claude', 'Error_archivos')
+        self.assertTrue(text.startswith('# Error 502\n'))
+        self.assertIn('![Firefox](Error_archivos/a.png)', text)
+        self.assertIn('> ¿Qué es?\n> Ayuda', text)
+        self.assertIn('- *Ejecutar un comando* (error): `curl x`', text)
+        self.assertIn('- [x] Ver\n- [ ] Arreglar', text)
+        self.assertIn('**Claude**\n\nEs un **gateway** caído.', text)
+        self.assertIn('> **Error:** Overloaded', text)
+        self.assertNotIn('privado', text, 'the reasoning is not exported')

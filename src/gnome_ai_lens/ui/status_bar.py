@@ -108,6 +108,7 @@ class StatusBar(Gtk.Box):
 
     __gsignals__ = {
         'provider-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        'model-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         'effort-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
     compact = GObject.Property(type=bool, default=False)
@@ -119,8 +120,11 @@ class StatusBar(Gtk.Box):
         self._limits = []
         self._limits_time = None
         self._provider = DEFAULT
+        self._models: list[tuple[str, str]] = list(DEFAULT.models)
+        self._model = ''
         self._effort_text = effort_label(None)
-        self.connect('notify::compact', lambda *_a: self._show_effort() or self._refresh())
+        self.connect('notify::compact',
+                     lambda *_a: self._show_effort() or self._show_provider() or self._refresh())
 
         self._provider_action = Gio.SimpleAction.new_stateful(
             'provider', GLib.VariantType.new('s'), GLib.Variant('s', DEFAULT.id))
@@ -128,19 +132,17 @@ class StatusBar(Gtk.Box):
         self._effort_action = Gio.SimpleAction.new_stateful(
             'effort', GLib.VariantType.new('s'), GLib.Variant('s', ''))
         self._effort_action.connect('change-state', self._on_effort)
+        self._model_action = Gio.SimpleAction.new_stateful(
+            'model', GLib.VariantType.new('s'), GLib.Variant('s', ''))
+        self._model_action.connect('change-state', self._on_model)
         actions = Gio.SimpleActionGroup()
         actions.add_action(self._provider_action)
+        actions.add_action(self._model_action)
         actions.add_action(self._effort_action)
         self.insert_action_group('status', actions)
 
-        agents = Gio.Menu()
-        for provider in PROVIDERS.values():
-            agents.append(f'{provider.name} ({provider.program})',
-                          f"status.provider('{provider.id}')")
-        menu = Gio.Menu()
-        menu.append_section('Asistente', agents)
         self._provider_button = Gtk.MenuButton(
-            menu_model=menu, always_show_arrow=True, css_classes=['flat', 'status-button'],
+            always_show_arrow=True, css_classes=['flat', 'status-button'],
             tooltip_text='Con quién hablar. Cada conversación sigue con el asistente '
                          'con el que empezó; elegir otro empieza una conversación nueva.')
 
@@ -171,7 +173,8 @@ class StatusBar(Gtk.Box):
         popover.connect('show', lambda _p: self._refresh())
         self._usage_button = Gtk.MenuButton(
             child=usage_box, popover=popover, halign=Gtk.Align.END, hexpand=True,
-            tooltip_text='Contexto y límites de uso', css_classes=['flat', 'status-button'])
+            tooltip_text='Uso de la ventana de contexto y límites del plan',
+            css_classes=['flat', 'status-button'])
 
         self.append(self._provider_button)
         self.append(self._effort_button)
@@ -184,7 +187,8 @@ class StatusBar(Gtk.Box):
         """The agent of the current conversation: its name, effort levels and texts."""
         self._provider = provider
         self._provider_action.set_state(GLib.Variant('s', provider.id))
-        self._provider_button.set_label(provider.name)
+        self._models = list(provider.models)
+        self._show_provider()
         menu = Gio.Menu()
         levels = Gio.Menu()
         for effort in provider.efforts:
@@ -197,6 +201,34 @@ class StatusBar(Gtk.Box):
         self._effort_button.set_tooltip_text(f'Cuánto razona {provider.name} antes de responder')
         self.set_effort(None, None)
         self._refresh()
+
+    def set_models(self, models, current):
+        """The current agent's models [(id, name)] and the chosen one (None: default)."""
+        if models:
+            self._models = list(models)
+        self._model = current or ''
+        self._model_action.set_state(GLib.Variant('s', self._model))
+        self._show_provider()
+
+    def _show_provider(self):
+        provider = self._provider
+        agents = Gio.Menu()
+        for other in PROVIDERS.values():
+            agents.append(f'{other.name} ({other.program})', f"status.provider('{other.id}')")
+        models = Gio.Menu()
+        models.append('Predeterminado', "status.model('')")
+        known = dict(self._models)
+        if self._model and self._model not in known:
+            known[self._model] = self._model
+        for model_id, name in known.items():
+            models.append(name, f"status.model({GLib.Variant('s', model_id).print_(False)})")
+        menu = Gio.Menu()
+        menu.append_section('Asistente', agents)
+        menu.append_section(f'Modelo de {provider.name}', models)
+        self._provider_button.set_menu_model(menu)
+        name = known.get(self._model)
+        label = provider.name if self.compact or not name else f'{provider.name} · {name}'
+        self._provider_button.set_label(label)
 
     def set_effort(self, configured, effective):
         """configured: the user's choice (None: the model's default); effective: the
@@ -227,6 +259,10 @@ class StatusBar(Gtk.Box):
         if value.get_string() != action.get_state().get_string():
             self.emit('provider-changed', value.get_string())  # the window calls set_provider
 
+    def _on_model(self, action, value):
+        if value.get_string() != action.get_state().get_string():
+            self.emit('model-changed', value.get_string())  # the window calls set_models
+
     def _on_effort(self, action, value):
         if value.get_string() != action.get_state().get_string():
             action.set_state(value)
@@ -237,8 +273,8 @@ class StatusBar(Gtk.Box):
         usage = self._context
         fraction = usage.fraction if usage else None
         self._ring.set_fraction(fraction)
-        value = percent(fraction) if usage else '—'
-        self._context_label.set_label(value if self.compact else f'Contexto {value}')
+        # The ring says what it is (and the tooltip); the label only gives the amount.
+        self._context_label.set_label(percent(fraction) if usage else '—')
         if usage:
             self._context_meter.update(
                 'Contexto', f'{tokens(usage.used)} / {tokens(usage.limit)}', fraction,

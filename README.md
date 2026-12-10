@@ -31,8 +31,35 @@ El ícono del panel ofrece las mismas acciones y la opción de iniciar una conve
 
 - Es posible adjuntar varias capturas antes de enviar, arrastrar imágenes a la ventana o
   pegarlas con Ctrl+V (por ejemplo, una imagen copiada en el navegador).
+- También se pueden adjuntar **archivos** (botón del clip o arrastrándolos): los archivos de
+  texto de hasta 200 KB se envían con su contenido; los demás (PDF, archivos grandes o
+  binarios) se indican por su ruta para que el asistente los lea con sus herramientas.
 - Enter envía y Mayús+Enter agrega una línea. Con el campo vacío, ↑ recupera el último
   mensaje enviado; el botón *Editar* de cada mensaje lo copia al campo para corregirlo.
+- Un mensaje escrito mientras el asistente responde queda **en cola** y se envía al
+  terminar la respuesta. *Enviar ahora* detiene la respuesta y lo envía; el botón de
+  edición lo devuelve al campo de texto.
+- Si una respuesta falla, el aviso de error ofrece **Reintentar**, que envía de nuevo el
+  último mensaje con sus adjuntos.
+- El **razonamiento** del asistente (cuando lo informa) se muestra plegado en una línea
+  sobre la respuesta; al pulsarla se despliega completo. La **lista de tareas** que arma
+  para trabajos largos se muestra como checklist, y la más reciente pliega las anteriores.
+- Las ediciones de archivos se muestran como **diff**, con las líneas quitadas en rojo y
+  las agregadas en verde, tanto en los pasos como en los pedidos de permiso. Si una
+  herramienta devuelve imágenes (por ejemplo, al leer un PNG), se muestran en el paso.
+- Las **tablas** de Markdown se muestran como tablas, y los bloques de código indican su
+  lenguaje y, con GtkSourceView, se resaltan con los colores del tema.
+- Ctrl+F **busca en la conversación** (Enter y Mayús+Enter recorren los resultados). Al
+  abrir una conversación encontrada desde la búsqueda del historial, se muestra dónde
+  aparece el texto.
+- El menú principal permite **exportar** la conversación a Markdown, con sus capturas en
+  una carpeta junto al archivo.
+- El selector del asistente incluye el **modelo** (Opus, Sonnet y Haiku en Claude; los
+  que ofrezca la cuenta en ChatGPT). El cambio reinicia el asistente en la misma
+  conversación.
+- Las conversaciones largas se abren con sus últimos mensajes; los anteriores se cargan
+  al desplazarse hacia arriba. El desplazamiento es suave: al seguir la respuesta, al ir
+  al final, al saltar a un resultado de búsqueda y con la rueda del mouse.
 - Los **pasos** del asistente (leer un archivo, ejecutar un comando, buscar en la web) se
   muestran con su nombre y el dato principal. Los pasos consecutivos se agrupan en una
   sola línea («3 pasos») que indica el paso en curso; al pulsarla se despliega la lista,
@@ -64,8 +91,11 @@ El ícono del panel ofrece las mismas acciones y la opción de iniciar una conve
 | Ctrl+N | Nueva conversación |
 | F9 | Historial |
 | Ctrl+, | Preferencias |
+| Ctrl+F | Buscar en la conversación (Ctrl+G: siguiente) |
+| Enter | Con el campo vacío, permitir el pedido de permiso pendiente |
+| ↑ | Con el campo vacío, recuperar el último mensaje |
 | Ctrl+Shift+A | Seleccionar una zona |
-| Esc | Ocultar la ventana |
+| Esc | Cerrar la búsqueda; si no, denegar el pedido de permiso pendiente; si no, ocultar la ventana |
 
 ## Fórmulas
 
@@ -138,8 +168,8 @@ partir de la transcripción guardada, que incluye solo texto.
 
 Requisitos: GNOME 49 a 51, Claude Code o Codex CLI (o ambos) instalados y con la sesión
 iniciada,
-`python-gobject`, `gtk4` y `libadwaita`. Opcional: `python-matplotlib`, para dibujar las
-fórmulas LaTeX.
+`python-gobject`, `gtk4` y `libadwaita`. Opcionales: `python-matplotlib`, para dibujar las
+fórmulas LaTeX y los gráficos, y `gtksourceview5`, para resaltar la sintaxis del código.
 
 ```sh
 ./install.sh               # instalación para el usuario actual (~/.local), sin sudo
