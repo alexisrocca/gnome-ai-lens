@@ -39,6 +39,17 @@ def imports(path):
     return internal, gi
 
 
+EXTENSION = PACKAGE.parent.parent / 'extension'
+
+
+class ExtensionTest(unittest.TestCase):
+    def test_no_gobject_subclasses(self):
+        """GObject type names are global to GNOME Shell: a registered class would make
+        the extension fail to load again without logging out (install.sh's live reload)."""
+        for path in EXTENSION.rglob('*.js'):
+            self.assertNotIn('registerClass', path.read_text(), path.name)
+
+
 class LayersTest(unittest.TestCase):
     def test_packages_only_import_lower_layers(self):
         for package, allowed in ALLOWED.items():

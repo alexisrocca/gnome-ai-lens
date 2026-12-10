@@ -98,6 +98,7 @@ uninstall() {
   gnome-extensions disable "$UUID" 2>/dev/null || true
   stop_app
   make -s uninstall "${MAKE_ARGS[@]}"
+  rm -rf "$DATA_HOME/gnome-ai-lens/live"
   refresh_caches
   ok "Desinstalación completa. Se conservan la configuración ($CONFIG_HOME/gnome-ai-lens)"
   ok "y el historial ($DATA_HOME/gnome-ai-lens/history); pueden eliminarse manualmente."
@@ -137,10 +138,30 @@ PY
   fi
 }
 
+# GNOME Shell caches an extension's modules by path, so a new version normally
+# loads on the next login. Loaded from a new directory, its modules are read
+# again: copy it to one and print the Looking Glass line that swaps it in.
+live_reload_command() {
+  local live="$DATA_HOME/gnome-ai-lens/live" dir
+  dir="$live/$(date +%s)"
+  # Keep the newest copy (it may be the one running now); drop older ones.
+  if [[ -d $live ]]; then
+    find "$live" -mindepth 1 -maxdepth 1 -type d | sort | head -n -1 | xargs -r rm -rf
+  fi
+  mkdir -p "$dir"
+  cp -r "$DATA_HOME/gnome-shell/extensions/$UUID" "$dir/"
+  printf '%s' "const em = Main.extensionManager; const old = em.lookup('$UUID'); " \
+    "await em.unloadExtension(old); const ext = em.createExtensionObject('$UUID', " \
+    "Gio.File.new_for_path('$dir/$UUID'), old.type); ext.metadata.version = old.metadata.version; " \
+    "await em.loadExtension(ext); ext.state === 1 ? 'GNOME AI Lens actualizada' : ext.error"
+}
+
 enable_extension() {
   if gnome-extensions info "$UUID" >/dev/null 2>&1; then
     gnome-extensions enable "$UUID"
-    ok "Extensión activada (si ya estaba activa, los cambios se aplican al volver a iniciar sesión)"
+    ok "Extensión actualizada. Los cambios se aplican al volver a iniciar sesión o, sin cerrarla,"
+    ok "con Alt+F2 → lg → Enter, pegando esta línea en la consola y pulsando Enter:"
+    printf '\n%s\n\n' "$(live_reload_command)"
   else
     # GNOME Shell does not know it yet: leave it enabled for the next login.
     local enabled

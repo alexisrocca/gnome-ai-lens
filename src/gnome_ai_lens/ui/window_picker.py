@@ -51,9 +51,9 @@ class WindowPicker(Gtk.Popover):
         self._list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE,
                                  css_classes=['navigation-sidebar'])
         self._list.connect('row-activated', self._on_row)
-        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
-                                      propagate_natural_height=True, max_content_height=380,
-                                      child=self._list)
+        self._scroller = scroller = Gtk.ScrolledWindow(
+            hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
+            max_content_height=380, child=self._list, visible=False)
         self._message = Gtk.Label(wrap=True, max_width_chars=36, xalign=0, margin_start=6,
                                   margin_end=6, css_classes=['dim-label'])
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, width_request=320)
@@ -76,6 +76,7 @@ class WindowPicker(Gtk.Popover):
             subtitle = window.title if window.app and window.title != window.app else ''
             self._list.append(picker_row(app_icon(window.app_id), window.app or window.title,
                                          subtitle, str(window.id)))
+        self._scroller.set_visible(True)
         self._message.set_visible(not windows)
         self._message.set_label('No hay otras ventanas abiertas.')
 
@@ -92,6 +93,7 @@ class WindowPicker(Gtk.Popover):
 
     def _clear(self):
         self._list.remove_all()
+        self._scroller.set_visible(False)
 
     def _on_row(self, _list, row):
         self.popdown()

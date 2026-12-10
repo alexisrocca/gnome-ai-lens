@@ -21,7 +21,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {captureArea} from './capture.js';
-import {LensIndicator} from './indicator.js';
+import {createIndicator} from './indicator.js';
 import {launch} from './launcher.js';
 import {captureScreen, captureWindow, checkCaller, listWindows} from './windows.js';
 
@@ -62,7 +62,7 @@ export default class GnomeAILensExtension extends Extension {
         this._busy = false;
         this._settings = this.getSettings();
 
-        this._indicator = new LensIndicator(`${this.path}/icons/gnome-ai-lens-symbolic.svg`, {
+        this._indicator = createIndicator(`${this.path}/icons/gnome-ai-lens-symbolic.svg`, {
             capture: () => this.capture(),
             chat: () => launch(['--show']),
             newConversation: () => launch(['--new']),

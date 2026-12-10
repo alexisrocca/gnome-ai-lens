@@ -95,6 +95,11 @@ fórmulas LaTeX.
 ```
 
 En Wayland, GNOME Shell carga una extensión nueva recién al iniciar sesión nuevamente.
+Al actualizar una instalación existente, `install.sh` ofrece además una alternativa sin
+cerrar sesión: copia la extensión a un directorio nuevo y muestra una línea para pegar en
+Looking Glass (Alt+F2 → `lg`), que reemplaza la versión en ejecución por la nueva. Se
+basa en funciones internas de GNOME Shell; si fallara, la extensión queda inactiva hasta
+el próximo inicio de sesión.
 
 **Arch / CachyOS:** `packaging/arch/PKGBUILD` genera el paquete del sistema. Luego, cada
 usuario debe activar la extensión con `gnome-extensions enable gnome-ai-lens@arocca.local`.
