@@ -17,10 +17,14 @@ import time
 from gi.repository import Adw, GLib, Gtk
 
 IMMERSIVE_TITLE = 'GNOME AI Lens · Vista inmersiva'  # the extension looks for this title
-VIEW_WIDTH = 760       # the window, shade included (the extension sets it: 880 on wide screens)
-CONTENT_WIDTH = 480    # the chat, against the right edge…
-WIDE_VIEW = 860        # …and from this window width on (wide screens),
-WIDE_CONTENT = 560     # this wide
+# The extension sets the window's width from the screen's (logical) width; the chat,
+# against the right edge, follows the window's: CONTENT_WIDTH, or on small screens
+# (a window up to SMALL_VIEW wide) SMALL_CONTENT, or on wide ones (from WIDE_VIEW on)
+# WIDE_CONTENT. As extension/…/immersive.js.
+VIEW_WIDTH = 800
+CONTENT_WIDTH = 480
+SMALL_VIEW, SMALL_CONTENT = 700, 400
+WIDE_VIEW, WIDE_CONTENT = 900, 560
 RECENT = 30 * 60       # seconds after closing the chat during which it is continued
 POPS = 6               # bubbles that pop in, one after the other
 POP = 320              # ms of a bubble's pop (style.css: immersive-pop)
@@ -70,35 +74,54 @@ class ImmersiveView(Adw.Window):
         # The extension sets the height (and the place).
         super().__init__(application=app, title=IMMERSIVE_TITLE, hide_on_close=True,
                          default_width=VIEW_WIDTH, default_height=720,
-                         width_request=CONTENT_WIDTH, height_request=1)
+                         width_request=SMALL_CONTENT, height_request=1)
         self.add_css_class('immersive')
         self.chat = chat
         # The chat's own actions (retry, search, export…) work from its content here.
         self.insert_action_group('win', chat)
 
-        self._shade = Gtk.Box(css_classes=['immersive-shade'], hexpand=True, vexpand=True)
+        # The shade: it darkens gradually up to the chat, and evenly under it.
+        self._shade = Gtk.Box(hexpand=True, vexpand=True)
+        self._shade.append(Gtk.Box(css_classes=['immersive-shade'], hexpand=True))
+        floor = Gtk.Box(css_classes=['immersive-floor'])
+        self._shade.append(floor)
         # A click on the shade, outside the chat, closes the view.
         click = Gtk.GestureClick()
         click.connect('released', lambda *a: self.close())
         self._shade.add_controller(click)
-        self._slot = Adw.Bin(width_request=CONTENT_WIDTH, halign=Gtk.Align.END,
-                             css_classes=['immersive-content'])
+        self._slot = Adw.Bin(css_classes=['immersive-content'])
         # Not a window that moves: presses on the header bars do not drag it (nor
         # maximize it with a double click).
         pin = Gtk.GestureClick(button=0, propagation_phase=Gtk.PropagationPhase.CAPTURE)
         pin.connect('pressed', self._on_press)
         self._slot.add_controller(pin)
+        # Exactly this wide: not a minimum, which wide content (a capture, a formula)
+        # would stretch.
+        column = Adw.Clamp(child=self._slot, halign=Gtk.Align.END)
         overlay = Gtk.Overlay(child=self._shade)
-        overlay.add_overlay(self._slot)
+        overlay.add_overlay(column)
         self.set_content(overlay)
-        # Wider on wide screens, where the extension makes the window wider too.
-        wide = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f'min-width: {WIDE_VIEW}px'))
-        wide.add_setter(self._slot, 'width-request', WIDE_CONTENT)
-        self.add_breakpoint(wide)
+        self._fit(column, floor, CONTENT_WIDTH)
+        for condition, width in ((f'max-width: {SMALL_VIEW}px', SMALL_CONTENT),
+                                 (f'min-width: {WIDE_VIEW}px', WIDE_CONTENT)):
+            breakpoint = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(condition))
+            self._fit(column, floor, width, breakpoint)
+            self.add_breakpoint(breakpoint)
         chat.add_window_controllers(self)
         chat.connect_history_shown(self._on_history)
         chat.connect_conversation_shown(self._on_conversation)
         self.connect('notify::visible', lambda w, _p: w.get_visible() or w._on_hidden())
+
+    @staticmethod
+    def _fit(column, floor, width, breakpoint=None):
+        """Make the column, and the shade under it, `width` wide (when the breakpoint
+        applies, if one is given)."""
+        setters = [(column, name) for name in ('width-request', 'maximum-size', 'tightening-threshold')]
+        for widget, name in [*setters, (floor, 'width-request')]:
+            if breakpoint:
+                breakpoint.add_setter(widget, name, width)
+            else:
+                widget.set_property(name, width)
 
     @property
     def recent(self):

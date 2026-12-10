@@ -88,6 +88,15 @@ curso para que no aparezca en la imagen. Con la reducción de movimiento activad
 aplica el fundido. La aplicación únicamente anima la aparición de los globos. El mismo
 enfoque utiliza la extensión ddterm.
 
+El ancho de la ventana lo fija `immersive.js` según el ancho lógico del área de trabajo
+(1000, 800 o 620 px); la aplicación deriva de ese ancho, mediante puntos de quiebre de
+libadwaita, el del chat (560, 480 o 400 px), que un `Adw.Clamp` mantiene exacto aunque
+el contenido sea más ancho. El desenfoque de lo que queda detrás sigue el enfoque de la
+extensión Blur my Shell: actores con `Shell.BlurEffect` en modo `BACKGROUND`, insertados
+como primeros hijos del actor de la ventana, de modo que se desplazan con ella. Son
+varias capas que comienzan cada vez más a la derecha, por lo que el desenfoque crece
+hacia el chat sin un borde marcado.
+
 ## Recorrido de un mensaje
 
 1. Al enviar, `LensWindow.send()` toma el texto y las capturas del `Composer` e invoca

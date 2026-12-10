@@ -223,8 +223,9 @@ class LensWindow(Adw.ApplicationWindow):
         slot.set_child(self._toasts)
         self._split.set_collapsed(True)  # the history goes over the chat…
         self._split.set_sidebar_position(Gtk.PackType.END)  # …from the screen's edge
-        self._header.remove(self._sidebar_button)
-        self._header.pack_end(self._sidebar_button)
+        for button in (self._sidebar_button, self._new_button):  # on the edge's side
+            self._header.remove(button)
+            self._header.pack_end(button)
         self._header.set_decoration_layout(':close')
         self.history_panel.header.set_decoration_layout(':close')  # not a window of its own
         self._to_window.set_visible(True)

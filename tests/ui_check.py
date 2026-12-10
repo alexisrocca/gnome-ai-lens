@@ -865,6 +865,21 @@ def step_immersive_shown(app, win):
           and win.chat.last().has_css_class('pop-now'),
           'a conversation opened there replaces the shown one at once, popping its bubbles in')
     win.open_conversation(app.first)
+    wide = Gtk.Picture(paintable=Gdk.Texture.new_from_filename(str(SHOT)), can_shrink=True,
+                       width_request=10)
+    win.chat._messages.append(wide)  # its natural width: 900 px
+    app.immersive_wide = wide
+    return True
+
+
+def step_immersive_wide(app, win):
+    from gnome_ai_lens.ui.immersive import CONTENT_WIDTH
+    view = app.immersive
+    width = view._slot.get_width()
+    win.chat._messages.remove(app.immersive_wide)
+    check(width == CONTENT_WIDTH, f'the chat keeps its width, wide content and all ({width} px)')
+    check(win._new_button.compute_point(view, Graphene.Point())[1].x > view.get_width() / 2,
+          'the new conversation button is on the right too')
     print(f'  (immersive view {view.get_width()}×{view.get_height()})')
     win.composer.set_text(IMMERSIVE_SAY)
     win.composer.emit('submit', '')
@@ -925,7 +940,8 @@ STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permi
          step_rich, step_rich_todo, step_rich_edit, step_rich_picture, step_rich_table, step_rich_done,
          step_retry, step_retry_done, step_queue, step_queue_done, step_search, step_model,
          step_model_done, step_long, step_long_top, step_long_end,
-         step_immersive_open, step_immersive_shown, step_immersive_sent, step_immersive_closed,
+         step_immersive_open, step_immersive_shown, step_immersive_wide, step_immersive_sent,
+         step_immersive_closed,
          step_immersive_new]
 
 
