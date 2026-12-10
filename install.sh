@@ -127,6 +127,13 @@ PY
     warn "Sin GtkSourceView 5, el código se muestra sin resaltado: sudo pacman -S gtksourceview5"
   fi
 
+  if python3 -c "import gi; gi.require_version('Spelling', '1')" 2>/dev/null \
+     && compgen -G '/usr/share/hunspell/*.dic' >/dev/null; then
+    ok "libspelling (corrección ortográfica)"
+  else
+    warn "Sin libspelling y un diccionario, no hay corrección ortográfica: sudo pacman -S libspelling hunspell hunspell-es_ar"
+  fi
+
   local agents=0
   if command -v claude >/dev/null || [[ -x "$HOME/.local/bin/claude" ]]; then
     ok "Claude Code"

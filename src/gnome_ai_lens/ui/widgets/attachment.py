@@ -21,13 +21,20 @@ class Attachment(Gtk.Box):
         self.path, self.source = path, source
         self.image = _is_image(path)
         if self.image:
-            self.append(thumbnail(path, 72, 48))
+            # A click shows it bigger.
+            preview = Gtk.Popover(child=thumbnail(path, 420, 300))
+            button = Gtk.MenuButton(child=thumbnail(path, 72, 48), popover=preview,
+                                    tooltip_text='Ver más grande',
+                                    css_classes=['flat', 'attachment-thumb'])
+            self.append(button)
         else:
-            self.append(Gtk.Image(icon_name='text-x-generic-symbolic', pixel_size=32,
+            self.append(Gtk.Image(icon_name='edit-paste-symbolic' if source.startswith('Texto pegado')
+                                  else 'text-x-generic-symbolic', pixel_size=32,
                                   margin_start=8, margin_end=4, css_classes=['dim-label']))
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
-        texts.append(Gtk.Label(label='Captura' if self.image else 'Archivo', xalign=0,
-                               css_classes=['caption-heading']))
+        pasted = source.startswith('Texto pegado')
+        title = 'Captura' if self.image else 'Texto' if pasted else 'Archivo'
+        texts.append(Gtk.Label(label=title, xalign=0, css_classes=['caption-heading']))
         texts.append(Gtk.Label(label=source or os.path.basename(path), xalign=0,
                                ellipsize=Pango.EllipsizeMode.END, max_width_chars=22,
                                css_classes=['caption', 'dim-label']))

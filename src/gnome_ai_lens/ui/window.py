@@ -26,6 +26,15 @@ COMPACT_WIDTH = 480   # below this, the status bar shortens its labels
 SHORT_HEIGHT = 560    # below this, the composer grows less
 
 
+def types_text(keyval, state):
+    """A key that writes a character (not a shortcut, nor a space that presses buttons)."""
+    if state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK
+                | Gdk.ModifierType.SUPER_MASK):
+        return False
+    char = chr(Gdk.keyval_to_unicode(keyval))
+    return char.isprintable() and not char.isspace()
+
+
 class LensWindow(Adw.ApplicationWindow):
     def __init__(self, app, config: dict, config_path, history: History):
         super().__init__(application=app, title=APP_TITLE, hide_on_close=True,
@@ -52,7 +61,7 @@ class LensWindow(Adw.ApplicationWindow):
         self.composer.connect('empty-enter', lambda c: self._answer_pending(True))
         self.composer.connect('send-now', lambda c: self.controller.interrupt())
         self.composer.connect('unqueue', lambda c: self._unqueue())
-        self.composer.last_message = self._last_message
+        self.composer.sent_messages = self._sent_messages
         self.status_bar = StatusBar()
         self.status_bar.connect('provider-changed', lambda b, provider: self.set_provider(provider))
         self.status_bar.connect('effort-changed', lambda b, effort: self.set_effort(effort or None))
@@ -140,7 +149,20 @@ class LensWindow(Adw.ApplicationWindow):
                                   GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
         self._split.connect('notify::collapsed',
                             lambda split, _p: split.set_show_sidebar(not split.get_collapsed()))
-        self._toasts = Adw.ToastOverlay(child=self._split)
+        # Dragging files over the window: where they go.
+        drop_hint = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                            valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+        drop_hint.append(Gtk.Image(icon_name='mail-attachment-symbolic', pixel_size=48))
+        drop_hint.append(Gtk.Label(label='Soltá para adjuntar', css_classes=['title-2']))
+        self._drop_zone = Gtk.Revealer(child=Gtk.Box(css_classes=['drop-zone'], hexpand=True,
+                                                     vexpand=True),
+                                       transition_type=Gtk.RevealerTransitionType.CROSSFADE,
+                                       transition_duration=120, can_target=False)
+        self._drop_zone.get_child().append(drop_hint)
+        drop_hint.set_hexpand(True)
+        overlay = Gtk.Overlay(child=self._split)
+        overlay.add_overlay(self._drop_zone)
+        self._toasts = Adw.ToastOverlay(child=overlay)
         self.set_content(self._toasts)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 640sp'))
         narrow.add_setter(self._split, 'collapsed', True)
@@ -148,7 +170,14 @@ class LensWindow(Adw.ApplicationWindow):
 
         drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
         drop.connect('drop', self._on_drop)
+        drop.connect('enter', lambda *a: self._drop_zone.set_reveal_child(True)
+                     or Gdk.DragAction.COPY)
+        drop.connect('leave', lambda *a: self._drop_zone.set_reveal_child(False))
         self.add_controller(drop)
+        # Typing with the focus anywhere else (the chat, a button) writes in the composer.
+        typing = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        typing.connect('key-pressed', self._type_in_composer)
+        self.add_controller(typing)
         edit = Gio.SimpleAction.new('edit-message', GLib.VariantType.new('s'))
         edit.connect('activate', lambda a, text: self.composer.set_text(text.get_string()))
         self.add_action(edit)
@@ -190,12 +219,10 @@ class LensWindow(Adw.ApplicationWindow):
         self.config.update(window_width=width, window_height=height)
         save_config(self.config, self.config_path)
 
-    def _last_message(self):
-        """The last text the user sent in this conversation (for ↑ in the composer)."""
-        for item in reversed(self.conversation.items):
-            if item.get('kind') == 'user' and item.get('text'):
-                return item['text']
-        return None
+    def _sent_messages(self):
+        """The texts the user sent in this conversation, oldest first (↑/↓ in the composer)."""
+        return [item['text'] for item in self.conversation.items
+                if item.get('kind') == 'user' and item.get('text')]
 
     def add_attachment(self, path, source=''):
         self.composer.add_attachment(path, source)
@@ -374,7 +401,25 @@ class LensWindow(Adw.ApplicationWindow):
         self.controller.new_conversation()
         self.history_panel.set_conversations(self.history.load_all())
 
+    def _type_in_composer(self, controller, keyval, _keycode, state):
+        if not types_text(keyval, state) or not self.redirects_typing(self.get_focus()):
+            return False
+        self.composer.focus()
+        return controller.forward(self.composer.input_view)
+
+    def redirects_typing(self, focus):
+        """Whether a key typed with this widget focused goes to the composer: not from a
+        text field, nor from the composer itself."""
+        if focus is None:
+            return True
+        if isinstance(focus, Gtk.Editable):
+            return False
+        if isinstance(focus, Gtk.TextView):
+            return not focus.get_editable()
+        return True
+
     def _on_drop(self, _target, value, _x, _y):
+        self._drop_zone.set_reveal_child(False)
         for file in value.get_files():
             if file.get_path():
                 self.add_attachment(file.get_path(), file.get_basename())

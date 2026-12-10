@@ -393,3 +393,46 @@ levelbar block.usage-critical {
   border-radius: 12px;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 60%, transparent);
 }
+
+/* Composer: the commands typed after '/'. */
+.command-popover > contents {
+  padding: 4px;
+}
+
+.command-list {
+  background: transparent;
+}
+
+.command-list > row {
+  border-radius: 8px;
+}
+
+.command-name {
+  color: var(--accent-color);
+}
+
+/* An attached image: its thumbnail opens a bigger preview. */
+.attachment-thumb {
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Files dragged over the window. */
+.drop-zone {
+  margin: 10px;
+  border-radius: 18px;
+  border: 2px dashed color-mix(in srgb, var(--accent-color) 70%, transparent);
+  background-color: color-mix(in srgb, var(--window-bg-color) 82%, var(--accent-bg-color));
+  color: var(--accent-color);
+}
+
+/* Composer: the menu of what can be added as context. */
+.add-menu > contents {
+  padding: 6px;
+}
+
+.add-item {
+  padding: 6px 10px;
+  font-weight: normal;
+}

@@ -30,12 +30,22 @@ API: utiliza el plan contratado de Claude o de ChatGPT.
 El ícono del panel ofrece las mismas acciones y la opción de iniciar una conversación nueva.
 
 - Es posible adjuntar varias capturas antes de enviar, arrastrar imágenes a la ventana o
-  pegarlas con Ctrl+V (por ejemplo, una imagen copiada en el navegador).
-- También se pueden adjuntar **archivos** (botón del clip o arrastrándolos): los archivos de
+  pegarlas con Ctrl+V (por ejemplo, una imagen copiada en el navegador). Los archivos
+  copiados en el gestor de archivos también se adjuntan al pegarlos, y un texto pegado
+  de más de 40 líneas o 2000 caracteres se adjunta como archivo en lugar de ocupar el campo.
+- También se pueden adjuntar **archivos** (con el botón **+** del campo de texto o arrastrándolos): los archivos de
   texto de hasta 200 KB se envían con su contenido; los demás (PDF, archivos grandes o
   binarios) se indican por su ruta para que el asistente los lea con sus herramientas.
-- Enter envía y Mayús+Enter agrega una línea. Con el campo vacío, ↑ recupera el último
-  mensaje enviado; el botón *Editar* de cada mensaje lo copia al campo para corregirlo.
+- Enter envía y Mayús+Enter agrega una línea. Con el campo vacío, ↑ y ↓ recorren los
+  mensajes enviados en la conversación; el botón *Editar* de cada mensaje lo copia al
+  campo para corregirlo. Al escribir con el foco en otro lugar de la ventana, el texto va
+  al campo.
+- Al escribir **/** aparecen los **comandos**: las acciones rápidas (`/explicar`,
+  `/traducir`, `/extraer`, `/resolver`) colocan su pedido en el campo, y `/zona`,
+  `/nueva`, `/buscar` y `/exportar` ejecutan la acción. ↑ y ↓ eligen; Enter o Tab
+  confirman; Esc cierra la lista.
+- Con `libspelling` y un diccionario instalados (por ejemplo, `hunspell-es_ar`), el campo
+  marca los errores de **ortografía** y el menú contextual ofrece correcciones.
 - Un mensaje escrito mientras el asistente responde queda **en cola** y se envía al
   terminar la respuesta. *Enviar ahora* detiene la respuesta y lo envía; el botón de
   edición lo devuelve al campo de texto.
@@ -66,7 +76,7 @@ El ícono del panel ofrece las mismas acciones y la opción de iniciar una conve
   y cada paso muestra el detalle completo y su resultado.
 - La ventana recuerda su tamaño. En ventanas angostas la barra inferior se compacta y el
   historial se superpone al chat; en ventanas bajas el campo de texto crece menos.
-- El botón de ventanas, junto al campo de texto, adjunta como contexto cualquier ventana
+- La opción *Una ventana o la pantalla* del botón **+** adjunta como contexto cualquier ventana
   abierta (aunque esté tapada por otras) o **toda la pantalla** tal como se ve, sin el
   chat. Las ventanas se listan de la más reciente a la más antigua, con su aplicación y
   su título. Por seguridad, la extensión solo entrega estas capturas mientras la ventana
@@ -93,7 +103,8 @@ El ícono del panel ofrece las mismas acciones y la opción de iniciar una conve
 | Ctrl+, | Preferencias |
 | Ctrl+F | Buscar en la conversación (Ctrl+G: siguiente) |
 | Enter | Con el campo vacío, permitir el pedido de permiso pendiente |
-| ↑ | Con el campo vacío, recuperar el último mensaje |
+| ↑ / ↓ | Con el campo vacío, recorrer los mensajes enviados |
+| / | Al comienzo del campo, mostrar los comandos |
 | Ctrl+Shift+A | Seleccionar una zona |
 | Esc | Cerrar la búsqueda; si no, denegar el pedido de permiso pendiente; si no, ocultar la ventana |
 
@@ -169,7 +180,9 @@ partir de la transcripción guardada, que incluye solo texto.
 Requisitos: GNOME 49 a 51, Claude Code o Codex CLI (o ambos) instalados y con la sesión
 iniciada,
 `python-gobject`, `gtk4` y `libadwaita`. Opcionales: `python-matplotlib`, para dibujar las
-fórmulas LaTeX y los gráficos, y `gtksourceview5`, para resaltar la sintaxis del código.
+fórmulas LaTeX y los gráficos; `gtksourceview5`, para resaltar la sintaxis del código, y
+`libspelling` con un diccionario de `hunspell` (por ejemplo, `hunspell-es_ar`), para la
+corrección ortográfica.
 
 ```sh
 ./install.sh               # instalación para el usuario actual (~/.local), sin sudo

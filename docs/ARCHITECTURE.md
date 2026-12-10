@@ -59,6 +59,7 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `desktop/images.py` | Lectura y reducción de capturas, y texto que recibe el asistente por cada archivo adjunto. |
 | `ui/window.py` | Construcción de la ventana e implementación de `ConversationView`. |
 | `ui/chat_view.py` · `composer.py` · `history_panel.py` · `preferences.py` | Componentes de la ventana. |
+| `ui/commands.py` · `ui/spelling.py` | Comandos «/» del campo de texto (sin GTK) y campo con corrección ortográfica opcional. |
 | `ui/window_picker.py` | Lista de ventanas abiertas para adjuntar una como contexto. |
 | `ui/status_bar.py` | Barra inferior: selectores de asistente y de esfuerzo, anillo de contexto y detalle de los límites de uso. |
 | `ui/formatting.py` | Textos de presentación sin GTK (fechas, tokens, porcentajes, niveles de esfuerzo). |

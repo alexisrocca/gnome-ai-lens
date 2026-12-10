@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from gnome_ai_lens.rendering.latex_image import render_png, renderer_available
+from gnome_ai_lens.rendering.latex_image import boxed_parts, render_png, renderer_available
 from gnome_ai_lens.rendering.latex_markup import split_lines, to_markup
 
 from gi.repository import GdkPixbuf, Pango
@@ -30,6 +30,9 @@ class ToMarkupTest(unittest.TestCase):
         self.check(r'x \in \mathbb{R}', '<i>x</i> ∈ ℝ')
         self.check(r'\sin\theta < 1', 'sin\u2009θ &lt; 1')
         self.check(r'\left( \frac{a}{b} \right)', '(<i>a</i>/<i>b</i>)')
+
+    def test_boxed_is_bold(self):
+        self.check(r't \approx \boxed{17{,}1\,\text{s}}', '<i>t</i> ≈ <b>17,1\u2009s</b>')
 
     def test_unknown_command_keeps_its_name(self):
         self.check(r'\foo', 'foo')
@@ -91,6 +94,21 @@ class RenderTest(unittest.TestCase):
                         + [(0, y) for y in range(height)] + [(width - 1, y) for y in range(height)])
                 inked = [point for point in edge if self.alpha(pixbuf, *point)]
                 self.assertEqual(inked, [], f'{latex!r} at scale {scale} touches the edge')
+
+    def test_boxed(self):
+        """mathtext does not know \\boxed: the parts are drawn side by side, with a frame
+        around the boxed one."""
+        latex = r't=\frac{200\,\text{m}}{11{,}70\,\text{m/s}} \approx \boxed{17{,}1\,\text{s}}'
+        self.assertEqual(boxed_parts(latex), [
+            (r't=\frac{200\,\text{m}}{11{,}70\,\text{m/s}} \approx', False),
+            (r'17{,}1\,\text{s}', True)])
+        self.assertEqual(boxed_parts(r'\frac{\boxed{a}}{b}'), [(r'\frac{{a}}{b}', False)])
+        plain = render_png(latex.replace(r'\boxed', ''), '#ffffff')
+        boxed = render_png(latex, '#ffffff')
+        self.assertIsNotNone(boxed)
+        self.assertGreater(boxed[1], plain[1])  # wider: the frame
+        self.assertGreater(boxed[2], plain[2] - 1)
+        self.assertIsNotNone(render_png(r'\boxed{x^2}'))
 
     def test_cached(self):
         self.assertIs(render_png('x^2', '#000000'), render_png('x^2', '#000000'))

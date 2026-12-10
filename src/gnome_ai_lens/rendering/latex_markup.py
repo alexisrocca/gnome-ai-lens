@@ -216,7 +216,7 @@ class _Converter:
             return self.argument() + ACCENTS[name]
         if name in TEXT_COMMANDS:
             return self.raw_argument()
-        if name in BOLD_COMMANDS:
+        if name in BOLD_COMMANDS or name == 'boxed':  # a frame is not possible: bold
             return f'<b>{self.argument()}</b>'
         if name == 'mathbb':
             letters = _plain(self.argument())

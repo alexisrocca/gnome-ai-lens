@@ -29,6 +29,14 @@
   y el código ya mostrados no se vuelven a dibujar); copiar y editar aparecen al pasar el
   puntero; las notas y los errores se muestran como avisos con ícono; el indicador de
   actividad muestra el tiempo transcurrido.
+- Campo de texto: un solo botón **+** reúne marcar una zona, agregar una ventana y adjuntar
+  archivos, y deja más espacio para escribir; **comandos** con «/» (acciones rápidas, marcar zona, nueva
+  conversación, buscar y exportar); ↑ y ↓ recorren los mensajes enviados; los textos
+  pegados largos y los archivos copiados en el gestor de archivos se adjuntan; corrección
+  **ortográfica** opcional (libspelling); al escribir con el foco en otro lugar, el texto
+  va al campo; al arrastrar archivos se indica dónde soltarlos; las imágenes adjuntas se
+  amplían con un clic.
+- Las fórmulas con `\boxed{…}` se dibujan con el recuadro (antes mostraban «boxed»).
 - Envío: el botón se desactiva cuando no hay nada que enviar, el campo se resalta al
   tener el foco, Ctrl+V adjunta imágenes del portapapeles y ↑ recupera el último mensaje.
 - Ventana: tamaño mínimo de 360 × 420 px en el que todo entra; recuerda su tamaño; el

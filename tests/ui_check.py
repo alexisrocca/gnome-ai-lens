@@ -460,14 +460,107 @@ def step_composer(app, win):
     print('Composer')
     composer = win.composer
     check(not composer._send.get_sensitive(), 'with nothing written, send is disabled')
+    check(composer.sent_messages()[-1] == 'STEPS', 'the messages sent are listed')
+    composer.sent_messages = lambda: ['primero\nen dos líneas', 'STEPS']
     composer._on_key(None, Gdk.KEY_Up, 0, 0)
     check(composer.text == 'STEPS', '↑ brings back the last message')
     check(composer._send.get_sensitive(), 'with text, send is enabled')
+    composer._on_key(None, Gdk.KEY_Up, 0, 0)
+    check(composer.text == 'primero\nen dos líneas', 'and ↑ again the one before')
+    moved = composer._on_key(None, Gdk.KEY_Up, 0, 0)
+    check(not moved, '↑ first moves inside a message of two lines')
+    buffer = composer.input_view.get_buffer()
+    buffer.place_cursor(buffer.get_start_iter())
+    composer._on_key(None, Gdk.KEY_Up, 0, 0)
+    check(composer.text.startswith('primero'), 'there is nothing before the first one')
+    check(not composer._on_key(None, Gdk.KEY_Down, 0, 0), '↓ from its first line moves inside it')
+    buffer.place_cursor(buffer.get_end_iter())
+    composer._on_key(None, Gdk.KEY_Down, 0, 0)
+    check(composer.text == 'STEPS', '↓ from its last line goes to the next one')
+    composer._on_key(None, Gdk.KEY_Down, 0, 0)
+    check(composer.text == '', '↓ past the last message leaves the box empty')
+    composer.sent_messages = win._sent_messages
     win.activate_action('win.edit-message', GLib.Variant('s', 'corregido'))
     check(composer.text == 'corregido', '"Editar" puts a message back in the composer')
     composer.take()
+    check(not buffer.get_can_undo(), 'what was sent does not come back with Ctrl+Z')
+
+    composer.set_text('/')
+    check(composer.commands_visible and len(composer.command_names) >= 8,
+          f'"/" lists the commands: {composer.command_names}')
+    composer.set_text('/tra')
+    check(composer.command_names[0] == 'traducir', f'"/tra" puts /traducir first: {composer.command_names}')
+    composer._on_key(None, Gdk.KEY_Return, 0, 0)
+    check(composer.text.startswith('Traducí') and not composer.commands_visible,
+          'Enter puts its request in the box')
+    composer.set_text('/zzz')
+    check(not composer.commands_visible, 'nothing matches: no list')
+    composer.set_text('/e')
+    composer._on_key(None, Gdk.KEY_Down, 0, 0)
+    second = composer.command_names[1]
+    composer._on_key(None, Gdk.KEY_Escape, 0, 0)
+    check(not composer.commands_visible and composer.text == '/e', 'Esc closes the list')
+    composer.set_text('/busc')
+    composer._on_key(None, Gdk.KEY_Tab, 0, 0)
+    check(win._search_bar.get_search_mode() and composer.text == '',
+          f'/buscar runs its action (↓ had moved to /{second})')
+    win.close_search()
+
+    composer.paste_text('hola ')
+    check(composer.text == 'hola ', 'short pasted text goes in the box')
+    composer.paste_text('\n'.join(f'línea {n}' for n in range(60)))
+    [pasted] = composer.attachments
+    check(composer.text == 'hola ' and pasted.source == 'Texto pegado · 60 líneas',
+          f'long pasted text becomes an attachment: {pasted.source}')
+    from gnome_ai_lens.ui.window import types_text
+    check(types_text(Gdk.KEY_a, 0) and not types_text(Gdk.KEY_space, 0)
+          and not types_text(Gdk.KEY_a, Gdk.ModifierType.CONTROL_MASK)
+          and not types_text(Gdk.KEY_Return, 0), 'letters typed elsewhere count, not shortcuts')
+    check(win.redirects_typing(Gtk.Button()) and not win.redirects_typing(composer.input_view)
+          and not win.redirects_typing(win._search_entry.get_delegate()),
+          'they go to the composer from the chat, not from a text field')
+    print('Add menu')
+    row_children = [child for child in composer._row if not isinstance(child, Gtk.Native)]
+    check(len(row_children) == 3, 'the box holds one add button, the text and send')
+    check(list(composer.add_items) == ['zone', 'window', 'files'],
+          'the add menu offers a zone, a window and files')
+    composer._add.popup()
+    app.add_menu = composer._add_menu
+    composer.add_items['window'].emit('clicked')
+    app.composer_steps = 0
+
+
+def step_add_menu(app, win):
+    composer = win.composer
+    if not win.window_picker.get_visible():
+        return False  # it opens once the menu has closed
+    check(not composer._add_menu.get_visible() and win.window_picker.get_parent() is composer._row,
+          '"Una ventana o la pantalla…" closes the menu and opens the window list')
+    win.window_picker.popdown()
+    composer._add.popup()
+    composer.set_text('/')
+    return True
+
+
+def step_composer_shot(app, win):
+    composer = win.composer
+    app.composer_steps += 1
+    if app.composer_steps < 3:
+        return False  # let the popover be laid out
+    if app.composer_steps == 3:
+        render(composer._add_menu, 'agregar.png')
+        composer._add.popdown()
+        render(composer._command_popover, 'comandos.png')
+        composer.set_text('Una pregutna larga que ocupa más de una línea para ver cómo crece '
+                          'la caja de texto\ny una segunda línea')
+        return False
+    if app.composer_steps < 6:
+        return False
+    render(win, 'composer.png')
+    composer.take()
     print('Small window')
     win.set_default_size(360, 420)
+    return True
 
 
 def step_small(app, win):
@@ -681,7 +774,8 @@ STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permi
          step_picker_screen_done, step_picker_failure, step_picker_failure_done, step_picker_empty,
          step_math_shot, step_math_theme,
          step_idle, step_idle_resumed, step_codex_permission, step_codex_done,
-         step_steps, step_steps_done, step_composer, step_small, step_media, step_media_done,
+         step_steps, step_steps_done, step_composer, step_add_menu, step_composer_shot, step_small,
+         step_media, step_media_done,
          step_rich, step_rich_todo, step_rich_edit, step_rich_picture, step_rich_table, step_rich_done,
          step_retry, step_retry_done, step_queue, step_queue_done, step_search, step_model,
          step_model_done, step_long, step_long_top, step_long_end]
