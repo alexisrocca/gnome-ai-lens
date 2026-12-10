@@ -26,9 +26,9 @@ FORMAT_VERSION = 1
 
 
 class Conversation:
-    FIELDS = ('id', 'title', 'created', 'updated', 'session_id', 'workdir', 'items')
+    FIELDS = ('id', 'title', 'created', 'updated', 'provider', 'session_id', 'workdir', 'items')
 
-    def __init__(self, directory, data=None):
+    def __init__(self, directory, data=None, provider='claude'):
         data = data or {}
         now = time.time()
         self.directory = Path(directory)
@@ -36,7 +36,8 @@ class Conversation:
         self.title = data.get('title', '')
         self.created = data.get('created', now)
         self.updated = data.get('updated', now)
-        self.session_id = data.get('session_id')  # Claude Code session (--resume)
+        self.provider = data.get('provider', provider)  # agent: 'claude' or 'codex'
+        self.session_id = data.get('session_id')  # its session (Claude Code) or thread (Codex)
         self.workdir = data.get('workdir')        # directory where that session lives
         self.items = data.get('items', [])
 
@@ -81,7 +82,7 @@ class Conversation:
         return (not query or query in self.title.lower()
                 or any(query in (item.get('text') or '').lower() for item in self.items))
 
-    def transcript(self, upto=None, limit=30000):
+    def transcript(self, upto=None, limit=30000, assistant='Claude'):
         """The conversation as text (no images), to resume it in another session."""
         lines = []
         for item in self.items[:upto]:
@@ -91,10 +92,10 @@ class Conversation:
                 lines.append('Usuario: ' + (f'[{shots} captura(s)] ' if shots else '')
                              + (item.get('text') or ''))
             elif kind == 'assistant':
-                lines.append('Claude: ' + item['text'])
+                lines.append(f"{assistant}: {item['text']}")
             elif kind == 'tool':
                 detail = tool_detail(item['name'], item.get('input') or {}).split('\n', 1)[0]
-                lines.append(f"[Claude usó {item['name']}: {detail[:200]}]")
+                lines.append(f"[{assistant} usó {item['name']}: {detail[:200]}]")
         return '\n\n'.join(lines)[-limit:]
 
 
@@ -104,8 +105,8 @@ class History:
     def __init__(self, directory):
         self.directory = Path(directory)
 
-    def new(self):
-        return Conversation(self.directory)
+    def new(self, provider='claude'):
+        return Conversation(self.directory, provider=provider)
 
     def clear(self):
         """Delete every conversation and its captures."""

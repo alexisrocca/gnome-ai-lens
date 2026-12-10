@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## Sin publicar
+
+- Integración con **ChatGPT** mediante Codex CLI (`codex app-server`), con la cuenta de
+  ChatGPT del usuario y sin clave de API. Un selector en la barra inferior elige el
+  asistente; cada conversación conserva el suyo, y el historial lo recuerda al reabrirla.
+- Con ChatGPT funcionan las respuestas en streaming, las capturas, los pedidos de
+  permiso (los comandos se ejecutan en un sandbox de solo lectura y lo demás se
+  consulta en la ventana), la interrupción, la reanudación de conversaciones, el uso de
+  contexto, los límites del plan (visibles desde el inicio) y el esfuerzo, que se guarda
+  aparte del de Claude.
+- Los avisos, las notificaciones y las tarjetas de permiso indican qué asistente
+  responde.
+
 ## 0.5.1
 
 - `install.sh` permite aplicar una versión nueva de la extensión sin cerrar sesión, con

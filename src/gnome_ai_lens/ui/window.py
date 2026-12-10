@@ -37,8 +37,9 @@ class LensWindow(Adw.ApplicationWindow):
         self.composer.connect('submit', lambda c, prompt: self.send(prompt))
         self.composer.connect('stop', lambda c: self.controller.interrupt())
         self.status_bar = StatusBar()
-        self.status_bar.set_effort(config.get('effort'), None)
+        self.status_bar.connect('provider-changed', lambda b, provider: self.set_provider(provider))
         self.status_bar.connect('effort-changed', lambda b, effort: self.set_effort(effort or None))
+        self._provider = None  # the current conversation's agent (set by the controller)
         self.history_panel = HistoryPanel()
         self.history_panel.connect('open', lambda p, conv: self.open_conversation(conv))
         self.history_panel.connect('delete', lambda p, conv: self.delete_conversation(conv))
@@ -125,6 +126,15 @@ class LensWindow(Adw.ApplicationWindow):
         taken = self.composer.take(prompt)
         if taken:
             self.controller.send(*taken)
+
+    def set_provider(self, provider_id):
+        """Switch the agent for new conversations (and begin one if needed)."""
+        if not self.controller.set_provider(provider_id):
+            self.status_bar.set_provider(self._provider)  # busy: undo the menu's choice
+            self.show_message('Esperá a que termine la respuesta para cambiar de asistente.')
+            return
+        save_config(self.config, self.config_path)
+        self.focus_input()
 
     def set_effort(self, effort):
         """Apply an effort level (None: the model's default) and remember it."""
@@ -230,4 +240,9 @@ class LensWindow(Adw.ApplicationWindow):
         self.status_bar.set_limits(limits)
 
     def show_effort(self, effort):
-        self.status_bar.set_effort(self.config.get('effort'), effort)
+        self.status_bar.set_effort(self.config.get(self._provider.effort_key), effort)
+
+    def show_provider(self, provider):
+        self._provider = provider
+        self.status_bar.set_provider(provider)
+        self.status_bar.set_effort(self.config.get(provider.effort_key), None)

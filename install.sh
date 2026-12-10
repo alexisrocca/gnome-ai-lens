@@ -121,11 +121,20 @@ PY
     warn "Sin matplotlib, las fórmulas LaTeX se muestran como texto: sudo pacman -S python-matplotlib"
   fi
 
+  local agents=0
   if command -v claude >/dev/null || [[ -x "$HOME/.local/bin/claude" ]]; then
     ok "Claude Code"
+    agents=$((agents + 1))
   else
-    die "no se encontró Claude Code (claude). Instálelo e inicie sesión: https://claude.com/claude-code"
+    warn "No se encontró Claude Code (claude): solo estará disponible ChatGPT."
   fi
+  if command -v codex >/dev/null || [[ -x "$HOME/.local/bin/codex" ]]; then
+    ok "Codex CLI (ChatGPT)"
+    agents=$((agents + 1))
+  else
+    warn "No se encontró Codex CLI (codex): ChatGPT no estará disponible. Para usarlo: sudo pacman -S openai-codex y codex login"
+  fi
+  ((agents > 0)) || die "se necesita Claude Code (https://claude.com/claude-code) o Codex CLI, instalado y con la sesión iniciada."
 
   local shell_version
   shell_version=$(gnome-shell --version 2>/dev/null | grep -o '[0-9]\+' | head -1 || true)

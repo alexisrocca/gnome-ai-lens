@@ -1,4 +1,4 @@
-"""Claude Code permission request."""
+"""Permission request from the agent (Claude Code or Codex)."""
 
 from gi.repository import GLib, Gtk
 
@@ -10,7 +10,7 @@ class PermissionCard(Gtk.Box):
     """Permission request with Allow / Always allow / Deny.
 
     on_answer(allow, rules) receives the user's decision (rules: the rules suggested
-    by Claude Code for "Always allow", or None). Without on_answer it is read-only:
+    by the agent for "Always allow", or None). Without on_answer it is read-only:
     a card from the history, shown already closed with close(verdict).
     """
 
@@ -22,7 +22,8 @@ class PermissionCard(Gtk.Box):
         name = request.get('display_name') or request.get('tool_name', '?')
         data = request.get('input') or {}
 
-        self.append(markup_label(f'Claude quiere usar <b>{GLib.markup_escape_text(name)}</b>'))
+        who = GLib.markup_escape_text(request.get('assistant') or 'Claude')
+        self.append(markup_label(f'{who} quiere usar <b>{GLib.markup_escape_text(name)}</b>'))
         why = request.get('description') or data.get('description')
         if why:
             self.append(markup_label(GLib.markup_escape_text(why), 'dim-label'))

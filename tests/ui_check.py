@@ -31,6 +31,7 @@ TMP = Path(tempfile.mkdtemp(prefix='gnome-ai-lens-ui-'))
 SCREENSHOTS = os.environ.get('SCREENSHOTS')
 os.environ['GNOME_AI_LENS_CLAUDE'] = str(HERE / 'fake_claude.py')
 os.environ['FAKE_CLAUDE_LOG'] = str(TMP / 'argv.log')
+os.environ['GNOME_AI_LENS_CODEX'] = str(HERE / 'fake_codex.py')
 
 SHOT = TMP / 'shot.png'
 pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 900, 420)
@@ -376,6 +377,47 @@ def step_idle_resumed(app, win):
     argv = last_argv()
     check(argv[argv.index('--resume') + 1] == app.idle_session, 'the next message resumed the session')
     check(items(win, 'assistant')[-1]['text'].endswith('before the pause'), 'with the previous context')
+    print('ChatGPT')
+    app.claude_conversation = win.conversation
+    win.status_bar.activate_action('status.provider', GLib.Variant('s', 'codex'))
+    bar = win.status_bar
+    check(win.conversation is not app.claude_conversation, 'choosing ChatGPT began a new conversation')
+    check(win.conversation.provider == 'codex', 'the new conversation is with ChatGPT')
+    check(bar._provider_button.get_label() == 'ChatGPT', 'the selector shows ChatGPT')
+    efforts = bar._effort_button.get_menu_model().get_item_link(0, 'section')
+    labels = [efforts.get_item_attribute_value(i, 'label').get_string()
+              for i in range(efforts.get_n_items())]
+    check(labels[-1] == 'Ultra', f'Codex effort levels: {labels}')
+    win.send('PERMISSION')
+    return True
+
+
+def step_codex_permission(app, win):
+    cards = [w for w in win.chat.children() if isinstance(w, PermissionCard) and w.pending]
+    if not cards:
+        return False
+    first = cards[0].get_first_child().get_label()
+    check(first.startswith('ChatGPT quiere usar'), f'the request names ChatGPT: {first}')
+    render(win, 'chatgpt-permiso.png')
+    cards[0].allow_button.emit('clicked')
+    return True
+
+
+def step_codex_done(app, win):
+    bar = win.status_bar
+    if '%' not in bar._context_label.get_label():
+        return False  # the context usage has not been reported yet
+    check(items(win, 'assistant')[-1]['text'] == 'allowed (accept)', 'ChatGPT received the permission')
+    check(items(win, 'tool')[-1].get('output') == 'hecho', 'the command result was stored')
+    check('5 h: 10' in bar._limit_label.get_label(), f'ChatGPT limits: {bar._limit_label.get_label()}')
+    render(win, 'chatgpt.png')
+    import json
+    check(json.loads(Path(app.config_path).read_text())['provider'] == 'codex',
+          'ChatGPT is remembered for new conversations')
+    win.open_conversation(app.claude_conversation)
+    check(bar._provider_button.get_label() == 'Claude', 'reopening a Claude conversation switches back')
+    check(win.conversation.provider == 'claude', 'with its own agent')
+    return True
 
 
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
@@ -384,12 +426,12 @@ STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permi
          step_picker_open, step_picker_listed, step_picker_window, step_picker_screen,
          step_picker_screen_done, step_picker_failure, step_picker_failure_done, step_picker_empty,
          step_math_shot, step_math_theme,
-         step_idle, step_idle_resumed]
+         step_idle, step_idle_resumed, step_codex_permission, step_codex_done]
 
 
 def runner(app):
     win = app.window
-    if win.busy and STEPS[0] is not step_permission:
+    if win.busy and STEPS[0] not in (step_permission, step_codex_permission):
         return GLib.SOURCE_CONTINUE
     try:
         if STEPS[0](app, win) is False:

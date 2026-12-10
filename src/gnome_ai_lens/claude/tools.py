@@ -8,6 +8,8 @@ def tool_detail(name, data):
     if name == 'Bash':
         return data.get('command', '')
     path = data.get('file_path') or data.get('notebook_path') or data.get('path')
+    if name == 'Edit' and path and 'diff' in data:  # Codex reports a unified diff
+        return f"{path}\n{data['diff'][:1200]}"
     if name == 'Edit' and path:
         return f"{path}\n− {data.get('old_string', '')[:400]}\n+ {data.get('new_string', '')[:400]}"
     if name == 'Write' and path:

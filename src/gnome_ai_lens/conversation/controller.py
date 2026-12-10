@@ -1,9 +1,13 @@
-"""The ongoing conversation: connects the Claude Code session, the history and the view.
+"""The ongoing conversation: connects the agent's session, the history and the view.
 
 The controller knows nothing about widgets. It builds outgoing messages, interprets
-Claude Code events, stores everything in the conversation (history.Conversation)
-and tells the view what to display through ConversationView. This keeps all the
-logic testable without a display (tests/test_controller.py).
+Claude Code events (the Codex session translates its own into them), stores
+everything in the conversation (history.Conversation) and tells the view what to
+display through ConversationView. This keeps all the logic testable without a
+display (tests/test_controller.py).
+
+Each conversation belongs to one agent (providers.py): opening it switches to that
+agent's session.
 """
 
 from __future__ import annotations
@@ -14,17 +18,24 @@ from typing import Protocol
 
 from gi.repository import GLib
 
-from ..claude import ClaudeSession, claude_bin, protocol
+from ..claude import ClaudeSession, protocol
 from ..claude.prompts import DEFAULT_QUESTION, capture_label, transcript_block
 from ..claude.session import EXIT_EVENT, START_EVENT
 from ..claude.tools import clip, tool_result_text
 from ..claude.usage import ContextUsage, UsageLimit, applied_effort, parse_context, parse_limits
 from ..desktop.images import image_png
+from . import providers
 from .history import Conversation, History, conversation_title
+from .providers import Provider
 
 log = logging.getLogger(__name__)
 
 Attachment = tuple[str, str]  # (capture path, app or window it comes from)
+SessionFactory = Callable[[Provider, dict, Callable[[dict], None]], ClaudeSession]
+
+
+def start_session(provider: Provider, config: dict, on_event) -> ClaudeSession:
+    return provider.session(config, on_event)
 
 
 class ConversationView(Protocol):
@@ -68,15 +79,21 @@ class ConversationView(Protocol):
     def show_effort(self, effort: str | None) -> None:
         """The effort level in effect; None while unknown (the model's default)."""
 
+    def show_provider(self, provider: Provider) -> None:
+        """The agent of the current conversation changed (or was set for the first time)."""
+
 
 class ConversationController:
     def __init__(self, config: dict, history: History, view: ConversationView,
-                 session_factory: Callable[..., ClaudeSession] = ClaudeSession):
+                 session_factory: SessionFactory = start_session):
         self.config = config
         self.history = history
         self.view = view
-        self.session = session_factory(config, self._on_event)
-        self.conversation = history.new()
+        self._session_factory = session_factory
+        self._sessions: dict[str, ClaudeSession] = {}   # provider id -> its session
+        self._limits: dict[str, list[UsageLimit]] = {}  # account-wide: kept across conversations
+        self.conversation = history.new(self.default_provider.id)
+        self.session = self._activate()
         self.busy = False
         self._interrupted = False
         self._reply: str | None = None           # reply currently arriving
@@ -85,7 +102,21 @@ class ConversationController:
         self._permissions: dict[str, tuple[dict, dict]] = {}  # request_id -> (item, request)
         self._last_content: protocol.Content | None = None   # for retries
         self._needs_transcript = False            # context goes as text (no session)
-        self.limits: list[UsageLimit] = []        # account-wide: kept across conversations
+
+    @property
+    def provider(self) -> Provider:
+        """The agent of the current conversation."""
+        return providers.provider(self.conversation.provider)
+
+    @property
+    def default_provider(self) -> Provider:
+        """The agent for new conversations."""
+        return providers.provider(self.config.get('provider'))
+
+    @property
+    def limits(self) -> list[UsageLimit]:
+        """The current agent's plan usage limits, as of its last report."""
+        return self._limits.get(self.provider.id, [])
 
     # --- actions
 
@@ -106,7 +137,7 @@ class ConversationController:
             return False
         content.append(protocol.text_block(text or DEFAULT_QUESTION))
         if self._needs_transcript and conv.items:
-            content.insert(0, transcript_block(conv.transcript()))
+            content.insert(0, transcript_block(conv.transcript(assistant=self.provider.name)))
         self._needs_transcript = False
 
         if not conv.items:
@@ -134,16 +165,29 @@ class ConversationController:
         self._status('Pensando…' if allow else 'Continuando…')
 
     def set_effort(self, effort: str | None) -> None:
-        """Change the effort level (None: the model's default). It applies right away
-        if Claude Code is running, and to every process started afterwards."""
-        self.config['effort'] = effort
+        """Change the current agent's effort level (None: the model's default). It applies
+        right away if the agent is running, and to every process started afterwards."""
+        self.config[self.provider.effort_key] = effort
         if not self.session.request(protocol.effort_request(effort),
                                     lambda _response: self._query_effort()):
             self.view.show_effort(effort)
 
+    def set_provider(self, provider_id: str) -> bool:
+        """Choose the agent for new conversations. A conversation keeps its agent, so if
+        the current one is with another agent, a new conversation begins.
+        False if it cannot change now (a reply is arriving)."""
+        if self.busy:
+            return False
+        self.config['provider'] = providers.provider(provider_id).id
+        if self.default_provider is not self.provider:
+            self.new_conversation()
+            self.prestart()
+        return True
+
     def new_conversation(self) -> None:
         self._abandon()
-        self.conversation = self.history.new()
+        self.conversation = self.history.new(self.default_provider.id)
+        self.session = self._activate()
         self.session.reset()
         self._needs_transcript = False
         self.view.show_conversation(self.conversation)
@@ -153,6 +197,7 @@ class ConversationController:
             return
         self._abandon()
         self.conversation = conversation
+        self.session = self._activate()
         self.session.reset(conversation.session_id, conversation.workdir)
         # If it never had a Claude Code session, the context goes as a transcript.
         self._needs_transcript = not conversation.session_id
@@ -171,16 +216,28 @@ class ConversationController:
         return True
 
     def prestart(self) -> None:
-        """Start Claude Code ahead of time so the first reply does not have to wait."""
+        """Start the agent ahead of time so the first reply does not have to wait."""
         try:
             self.session.ensure_started()
         except OSError as error:
-            log.warning('could not start Claude Code: %s', error)
+            log.warning('could not start %s: %s', self.provider.program, error)
 
     def shutdown(self) -> None:
-        self.session.stop()
+        for session in self._sessions.values():
+            session.stop()
 
     # --- state
+
+    def _activate(self) -> ClaudeSession:
+        """The session of the current conversation's agent (created the first time)."""
+        provider = self.provider
+        session = self._sessions.get(provider.id)
+        if session is None:
+            session = self._sessions[provider.id] = self._session_factory(
+                provider, self.config, self._on_event)
+        self.view.show_provider(provider)
+        self.view.show_limits(self._limits.get(provider.id, []))
+        return session
 
     def _abandon(self) -> None:
         """Leave the current conversation: store what was arriving and stop the process."""
@@ -213,8 +270,9 @@ class ConversationController:
         try:
             self.session.send(content)
         except OSError as error:
-            self._push({'kind': 'error',
-                        'text': f'No se pudo iniciar Claude Code ({claude_bin()}): {error}'})
+            provider = self.provider
+            self._push({'kind': 'error', 'text':
+                        f'No se pudo iniciar {provider.program} ({provider.binary()}): {error}'})
             self._set_busy(False)
 
     def _finish_reply(self) -> None:
@@ -269,7 +327,7 @@ class ConversationController:
     def _on_rate_limit(self, event: dict) -> None:
         limits = parse_limits(event)
         if limits:
-            self.limits = limits
+            self._limits[self.provider.id] = limits
             self.view.show_limits(limits)
 
     def _on_system(self, event: dict) -> None:
@@ -331,19 +389,20 @@ class ConversationController:
             self._status('Pensando…')
 
     def _on_control(self, event: dict) -> None:
-        request = event.get('request', {})
+        request = dict(event.get('request', {}), assistant=self.provider.name)
         request_id = event['request_id']
         if request.get('subtype') != 'can_use_tool':
             self.session.reject_control(request_id, 'No soportado por GNOME AI Lens')
             return
         self._finish_reply()
         item = self.conversation.add({'kind': 'permission', 'verdict': None, 'request': clip({
-            k: request.get(k) for k in ('tool_name', 'display_name', 'input', 'description')})})
+            k: request.get(k)
+            for k in ('tool_name', 'display_name', 'input', 'description', 'assistant')})})
         self._permissions[request_id] = (item, request)
         self.view.ask_permission(request_id, request)
         self._status('Esperando tu permiso')
         tool = request.get('display_name') or request.get('tool_name')
-        self.view.notify('Claude necesita permiso', f'Quiere usar {tool}.')
+        self.view.notify(f'{self.provider.name} necesita permiso', f'Quiere usar {tool}.')
 
     def _on_control_cancel(self, event: dict) -> None:
         request_id = event.get('request_id')
@@ -370,7 +429,7 @@ class ConversationController:
         self.view.conversation_changed(self.conversation)
         last = self.conversation.items[-1] if self.conversation.items else {}
         summary = last.get('text', '').strip()[:160] if last.get('kind') == 'assistant' else ''
-        self.view.notify('Claude respondió', summary or 'Listo.')
+        self.view.notify(f'{self.provider.name} respondió', summary or 'Listo.')
 
     def _on_exit(self, event: dict) -> None:
         self._finish_reply()
@@ -379,22 +438,23 @@ class ConversationController:
             return
         if self.busy:
             reason = f':\n{stderr}' if stderr else f" (código {event.get('code')})."
-            self._push({'kind': 'error', 'text': 'Claude Code se cerró' + reason})
+            self._push({'kind': 'error', 'text': f'{self.provider.program} se cerró' + reason})
             self._set_busy(False)
 
     def _resume_failed(self, message: str) -> bool:
-        """If the Claude Code session no longer exists (deleted, or from another directory),
+        """If the agent's session no longer exists (deleted, or from another directory),
         continue in a new one with the stored transcript. Returns True if that was the problem."""
         if not protocol.is_missing_session(message) or not self.session.session_id:
             return False
         self.session.reset(None, self.session.workdir)
         self.conversation.session_id = None
         if self.busy and self._last_content:
-            self._push({'kind': 'note', 'text': 'No encontré la sesión original de Claude '
-                        'Code; sigo con el texto guardado (sin las capturas anteriores).'})
+            self._push({'kind': 'note', 'text': f'No encontré la sesión original de '
+                        f'{self.provider.program}; sigo con el texto guardado (sin las capturas '
+                        'anteriores).'})
             users = [i for i, it in enumerate(self.conversation.items) if it.get('kind') == 'user']
-            self._send_content([transcript_block(self.conversation.transcript(upto=users[-1]))]
-                               + self._last_content)
+            transcript = self.conversation.transcript(upto=users[-1], assistant=self.provider.name)
+            self._send_content([transcript_block(transcript)] + self._last_content)
         else:
             self._needs_transcript = True
         return True

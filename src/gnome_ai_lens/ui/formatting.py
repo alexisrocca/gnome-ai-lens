@@ -7,7 +7,7 @@ MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 
 WEEKDAYS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']
 
 EFFORT_LABELS = {'low': 'Bajo', 'medium': 'Medio', 'high': 'Alto', 'xhigh': 'Muy alto',
-                 'max': 'Máximo'}
+                 'max': 'Máximo', 'ultra': 'Ultra', 'minimal': 'Mínimo'}
 WINDOW_TITLES = {'five_hour': 'Sesión de 5 horas', 'seven_day': 'Semana',
                  'seven_day_opus': 'Semana · Opus', 'seven_day_sonnet': 'Semana · Sonnet'}
 

@@ -2,14 +2,14 @@
 
 GNOME AI Lens se compone de dos piezas: una **extensión de GNOME Shell** (GJS), que realiza
 las tareas que solo pueden ejecutarse dentro del compositor, y una **aplicación GTK 4**
-(Python), que mantiene la conversación con Claude Code.
+(Python), que mantiene la conversación con Claude Code o, para ChatGPT, con Codex.
 
 ```
  atajo / panel / D-Bus           gnome-ai-lens --image <png>           stdin/stdout
-┌──────────────────────┐  spawn  ┌──────────────────────────┐  JSON  ┌──────────────┐
-│ extensión (GJS)      │ ──────▶ │ app (instancia única)    │ ◀────▶ │ claude -p    │
-│ capture · windows    │ ◀────── │ controller · ui · history│        │ (Claude Code)│
-│ launcher · indicator │  D-Bus  └──────────────────────────┘        └──────────────┘
+┌──────────────────────┐  spawn  ┌──────────────────────────┐  JSON  ┌─────────────────┐
+│ extensión (GJS)      │ ──────▶ │ app (instancia única)    │ ◀────▶ │ claude -p       │
+│ capture · windows    │ ◀────── │ controller · ui · history│        │ codex app-server│
+│ launcher · indicator │  D-Bus  └──────────────────────────┘        └─────────────────┘
 └──────────────────────┘ Capture() · ListWindows() · CaptureWindow() · CaptureScreen()
 ```
 
@@ -22,6 +22,8 @@ debajo de él. La prueba `tests/test_architecture.py` verifica estas reglas.
 ui/            widgets de GTK: presentan la información, no toman decisiones
   │
 conversation/  la conversación: historial en disco y controlador (sin widgets)
+  │
+codex/         ChatGPT: traduce Codex a la interfaz de claude/ (sin GTK)
   │
 claude/        Claude Code: argumentos, protocolo, proceso y prompts (sin GTK)
   │
@@ -42,6 +44,10 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `claude/prompts.py` | Prompt de sistema, acciones rápidas, etiquetas de captura y transcripción. |
 | `claude/tools.py` | Descripción y recorte del uso de herramientas. |
 | `claude/usage.py` | Interpretación del uso de contexto (`get_context_usage`), los límites del plan (`rate_limit_event`) y el esfuerzo vigente (`get_settings`). |
+| `codex/command.py` | Ubicación del ejecutable `codex` y argumentos (`app-server`). |
+| `codex/protocol.py` | Funciones puras: mensajes JSON-RPC de Codex y su traducción a eventos de Claude Code (respuestas, herramientas, permisos, contexto y límites). |
+| `codex/session.py` | `CodexSession`, subclase de `ClaudeSession`: reutiliza el manejo del proceso, abre el *thread* con el primer mensaje y emite los eventos que espera el controlador. |
+| `conversation/providers.py` | Los asistentes disponibles (Claude y ChatGPT): nombre, programa, sesión, niveles de esfuerzo y textos. |
 | `conversation/history.py` | `Conversation` y `History`: un JSON y una carpeta de capturas por conversación, títulos y transcripción. |
 | `conversation/controller.py` | `ConversationController`: construye los mensajes, interpreta cada evento, guarda el historial e indica a la vista qué mostrar mediante `ConversationView`. |
 | `rendering/markdown.py` | Conversión de Markdown en bloques (texto, código, fórmula) y markup de Pango. |
@@ -53,7 +59,7 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `ui/window.py` | Construcción de la ventana e implementación de `ConversationView`. |
 | `ui/chat_view.py` · `composer.py` · `history_panel.py` · `preferences.py` | Componentes de la ventana. |
 | `ui/window_picker.py` | Lista de ventanas abiertas para adjuntar una como contexto. |
-| `ui/status_bar.py` | Barra inferior: selector de esfuerzo, anillo de contexto y detalle de los límites de uso. |
+| `ui/status_bar.py` | Barra inferior: selectores de asistente y de esfuerzo, anillo de contexto y detalle de los límites de uso. |
 | `ui/formatting.py` | Textos de presentación sin GTK (fechas, tokens, porcentajes, niveles de esfuerzo). |
 | `ui/widgets/` | Un widget por archivo: mensajes, fórmulas, herramientas, permisos y adjuntos. |
 
@@ -80,6 +86,13 @@ La extensión sigue el mismo criterio: `capture.js` (selección y captura de la 
    `rate_limit_event` llegan como eventos. La vista los recibe en `show_context`,
    `show_effort` y `show_limits`. El esfuerzo se cambia en vivo con `apply_flag_settings`.
 
+Con ChatGPT el recorrido es el mismo: `CodexSession` recibe los mismos bloques de
+contenido, los envía como `turn/start` y convierte cada notificación de Codex en el
+evento equivalente de Claude Code (`item/agentMessage/delta` en `stream_event`,
+`commandExecution` en `tool_use`/`tool_result`, `requestApproval` en `control_request`,
+`turn/completed` en `result`). Los pedidos de control se responden con lo último que
+informó Codex (`thread/tokenUsage/updated`, el esfuerzo del *thread*).
+
 ## Decisiones de diseño
 
 - **Claude Code CLI en lugar de la API**: se utiliza la sesión iniciada por el usuario,
@@ -87,6 +100,16 @@ La extensión sigue el mismo criterio: `capture.js` (selección y captura de la 
 - **Permisos siempre en la ventana**: `--permission-mode default` y
   `--permission-prompt-tool stdio`, con independencia de la configuración de Claude Code.
   *Permitir siempre* se limita a la sesión (`destination: session`).
+- **Un solo vocabulario de eventos**: el controlador interpreta únicamente eventos de
+  Claude Code; Codex se traduce a ellos en `codex/`. Agregar otro asistente consiste en
+  escribir otra traducción y registrarla en `conversation/providers.py`.
+- **Un asistente por conversación**: cada conversación guarda su `provider` y su sesión
+  (`session_id` de Claude Code o id del *thread* de Codex), por lo que no se mezclan
+  contextos. El controlador mantiene una sesión por asistente y los límites de uso de
+  cada uno por separado.
+- **ChatGPT con permisos en la ventana**: cada *thread* se abre con el sandbox
+  `read-only` y la política `on-request`, con independencia de la configuración de
+  Codex. *Permitir siempre* equivale a `acceptForSession`.
 - **Controlador independiente de los widgets**: toda la lógica se prueba sin pantalla
   (`tests/test_controller.py`); la interfaz se prueba por separado en un mutter headless.
 - **Sesiones perdidas**: si `--resume` falla, la conversación continúa a partir de la
@@ -105,7 +128,7 @@ La extensión sigue el mismo criterio: `capture.js` (selección y captura de la 
 
 | Comando | Alcance |
 |---|---|
-| `make unit` | Funciones puras, sesión y controlador frente a `tests/fake_claude.py`. |
+| `make unit` | Funciones puras, sesión y controlador frente a `tests/fake_claude.py` y `tests/fake_codex.py`. |
 | `make ui` | La aplicación real en `mutter --headless`, con un D-Bus propio. |
 | `make shell` | La extensión en un `gnome-shell --headless` aislado. |
 | `make lint` | ruff, shellcheck, `node --check`, schema y archivos `.desktop`. |

@@ -1,11 +1,11 @@
-"""Bar under the composer: effort selector, context window and plan usage limits."""
+"""Bar under the composer: agent and effort selectors, context window and plan usage limits."""
 
 import math
 import time
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
-from ..claude.usage import EFFORT_LEVELS
+from ..conversation.providers import DEFAULT, PROVIDERS
 from .formatting import effort_label, percent, resets, tokens, window_title
 
 WARNING = 0.8    # from here on, usage is shown in orange
@@ -103,9 +103,11 @@ class Meter(Gtk.Box):
 
 
 class StatusBar(Gtk.Box):
-    """Signals: effort-changed(level), with '' for the model's default."""
+    """Signals: provider-changed(id) and effort-changed(level), with '' for the model's
+    default."""
 
     __gsignals__ = {
+        'provider-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         'effort-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
@@ -115,26 +117,33 @@ class StatusBar(Gtk.Box):
         self._context = None
         self._limits = []
         self._limits_time = None
+        self._provider = DEFAULT
 
+        self._provider_action = Gio.SimpleAction.new_stateful(
+            'provider', GLib.VariantType.new('s'), GLib.Variant('s', DEFAULT.id))
+        self._provider_action.connect('change-state', self._on_provider)
         self._effort_action = Gio.SimpleAction.new_stateful(
             'effort', GLib.VariantType.new('s'), GLib.Variant('s', ''))
         self._effort_action.connect('change-state', self._on_effort)
         actions = Gio.SimpleActionGroup()
+        actions.add_action(self._provider_action)
         actions.add_action(self._effort_action)
         self.insert_action_group('status', actions)
 
+        agents = Gio.Menu()
+        for provider in PROVIDERS.values():
+            agents.append(f'{provider.name} ({provider.program})',
+                          f"status.provider('{provider.id}')")
         menu = Gio.Menu()
-        levels = Gio.Menu()
-        for effort in EFFORT_LEVELS:
-            levels.append(effort_label(effort), f"status.effort('{effort}')")
-        menu.append_section('Esfuerzo', levels)
-        default = Gio.Menu()
-        default.append('Predeterminado del modelo', "status.effort('')")
-        menu.append_section(None, default)
+        menu.append_section('Asistente', agents)
+        self._provider_button = Gtk.MenuButton(
+            menu_model=menu, always_show_arrow=True, css_classes=['flat', 'status-button'],
+            tooltip_text='Con quién hablar. Cada conversación sigue con el asistente '
+                         'con el que empezó; elegir otro empieza una conversación nueva.')
+
         self._effort_label = Gtk.Label()
         self._effort_button = Gtk.MenuButton(
-            menu_model=menu, child=self._effort_label, always_show_arrow=True,
-            tooltip_text='Cuánto razona Claude antes de responder',
+            child=self._effort_label, always_show_arrow=True,
             css_classes=['flat', 'status-button'])
 
         self._ring = UsageRing()
@@ -160,12 +169,30 @@ class StatusBar(Gtk.Box):
             child=usage_box, popover=popover, halign=Gtk.Align.END, hexpand=True,
             tooltip_text='Contexto y límites de uso', css_classes=['flat', 'status-button'])
 
+        self.append(self._provider_button)
         self.append(self._effort_button)
         self.append(self._usage_button)
-        self.set_effort(None, None)
-        self._refresh()
+        self.set_provider(DEFAULT)
 
     # --- what the window tells it
+
+    def set_provider(self, provider):
+        """The agent of the current conversation: its name, effort levels and texts."""
+        self._provider = provider
+        self._provider_action.set_state(GLib.Variant('s', provider.id))
+        self._provider_button.set_label(provider.name)
+        menu = Gio.Menu()
+        levels = Gio.Menu()
+        for effort in provider.efforts:
+            levels.append(effort_label(effort), f"status.effort('{effort}')")
+        menu.append_section('Esfuerzo', levels)
+        default = Gio.Menu()
+        default.append('Predeterminado del modelo', "status.effort('')")
+        menu.append_section(None, default)
+        self._effort_button.set_menu_model(menu)
+        self._effort_button.set_tooltip_text(f'Cuánto razona {provider.name} antes de responder')
+        self.set_effort(None, None)
+        self._refresh()
 
     def set_effort(self, configured, effective):
         """configured: the user's choice (None: the model's default); effective: the
@@ -184,6 +211,10 @@ class StatusBar(Gtk.Box):
 
     # --- internals
 
+    def _on_provider(self, action, value):
+        if value.get_string() != action.get_state().get_string():
+            self.emit('provider-changed', value.get_string())  # the window calls set_provider
+
     def _on_effort(self, action, value):
         if value.get_string() != action.get_state().get_string():
             action.set_state(value)
@@ -199,10 +230,9 @@ class StatusBar(Gtk.Box):
             self._context_meter.update(
                 'Contexto', f'{tokens(usage.used)} / {tokens(usage.limit)}', fraction,
                 f'{percent(fraction)} de la ventana de contexto del modelo. '
-                'Al llenarse, Claude Code resume la conversación automáticamente.')
+                + self._provider.compacts)
         else:
-            self._context_meter.update('Contexto', '—', None,
-                                       'Se calcula cuando Claude Code se inicia en esta conversación.')
+            self._context_meter.update('Contexto', '—', None, self._provider.context_hint)
 
         limits = [limit.current(now) for limit in self._limits]
         while child := self._limit_meters.get_first_child():
@@ -220,7 +250,7 @@ class StatusBar(Gtk.Box):
             updated = time.strftime('%H:%M', time.localtime(self._limits_time))
             self._limits_caption.set_label(f'Actualizado a las {updated}, con el último mensaje.')
         else:
-            self._limits_caption.set_label('Se muestran después del primer mensaje que se envíe.')
+            self._limits_caption.set_label(self._provider.limits_hint)
 
         main = next((limit for limit in limits if limit.utilization is not None), None)
         self._limit_label.set_visible(main is not None)

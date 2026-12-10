@@ -31,7 +31,9 @@ class RecordingView:
         return [call[1:] for call in self.calls if call[0] == name]
 
 
-class ControllerTest(unittest.TestCase):
+class ControllerCase(unittest.TestCase):
+    """A controller with the fakes, in a history of its own."""
+
     def setUp(self):
         self.fake = FakeClaude().__enter__()
         self.addCleanup(self.fake.__exit__, None, None, None)
@@ -47,6 +49,14 @@ class ControllerTest(unittest.TestCase):
 
     def kinds(self):
         return [item['kind'] for item in self.controller.conversation.items]
+
+    def last(self, name):
+        calls = self.view.named(name)
+        return calls[-1][0] if calls else 'never called'
+
+
+class ControllerTest(ControllerCase):
+    """With Claude (the fake claude), the default agent."""
 
     def test_reply_is_shown_and_saved(self):
         self.turn('hello')
@@ -163,10 +173,6 @@ class ControllerTest(unittest.TestCase):
 
     # --- context, usage limits and effort
 
-    def last(self, name):
-        calls = self.view.named(name)
-        return calls[-1][0] if calls else 'never called'
-
     def test_context_is_shown_on_start_and_after_each_reply(self):
         self.turn('hello')
         self.assertTrue(run_until(lambda: self.last('show_context') == ContextUsage(21_000, 200_000)),
@@ -215,6 +221,174 @@ class ControllerTest(unittest.TestCase):
         self.controller.set_effort('medium')
         self.assertEqual(self.last('show_effort'), 'medium')
         self.assertEqual(self.controller.config['effort'], 'medium')
+
+
+
+class CodexControllerTest(ControllerCase):
+    """With ChatGPT (the fake codex app-server)."""
+
+    def setUp(self):
+        super().setUp()
+        self.assertTrue(self.controller.set_provider('codex'))
+
+    def test_new_conversations_use_the_chosen_agent(self):
+        self.assertEqual(self.controller.conversation.provider, 'codex')
+        self.assertEqual(self.controller.config['provider'], 'codex')
+        self.assertEqual(self.view.named('show_provider')[-1][0].name, 'ChatGPT')
+
+    def test_reply_is_shown_and_saved(self):
+        self.turn('hello')
+        conv = self.controller.conversation
+        self.assertEqual(self.kinds(), ['user', 'assistant'])
+        self.assertEqual(conv.items[1]['text'], 'echo (0 images): hello')
+        self.assertEqual(''.join(c[0] for c in self.view.named('append_reply')), 'echo (0 images): hello')
+        self.assertTrue(conv.session_id, 'the thread id was not stored')
+        self.assertEqual(self.view.named('notify')[-1], ('ChatGPT respondió', 'echo (0 images): hello'))
+        [thread] = self.fake.codex_requests('thread/start')
+        self.assertEqual((thread['sandbox'], thread['approvalPolicy']), ('read-only', 'on-request'))
+        self.assertIn('GNOME AI Lens', thread['developerInstructions'])
+        reopened = self.history.load_all()[0]
+        self.assertEqual((reopened.provider, reopened.session_id), ('codex', conv.session_id))
+
+    def test_capture_goes_as_an_image(self):
+        shot = self.fake.dir / 'shot.png'
+        pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 40, 30)
+        pixbuf.fill(0xffffffff)
+        pixbuf.savev(str(shot), 'png', [], [])
+        self.turn('', [(str(shot), 'Firefox')])
+        self.assertIn('echo (1 images): [Captura de pantalla de «Firefox»]',
+                      self.controller.conversation.items[-1]['text'])
+
+    def ask(self):
+        self.controller.send('PERMISSION')
+        self.assertTrue(run_until(lambda: self.view.named('ask_permission')))
+        return self.view.named('ask_permission')[0]
+
+    def test_permission_allowed(self):
+        request_id, request = self.ask()
+        self.assertEqual((request['tool_name'], request['input']), ('Bash', {'command': 'touch /tmp/x'}))
+        self.assertEqual(request['assistant'], 'ChatGPT')
+        self.assertEqual(self.view.named('notify')[-1][0], 'ChatGPT necesita permiso')
+        self.controller.answer_permission(request_id, True)
+        self.assertTrue(run_until(lambda: not self.controller.busy))
+        items = self.controller.conversation.items
+        self.assertEqual(self.kinds(), ['user', 'tool', 'permission', 'assistant'])
+        self.assertEqual(items[1]['output'], 'hecho')
+        self.assertEqual(items[2]['verdict'], 'Permitido')
+        self.assertEqual(items[2]['request']['assistant'], 'ChatGPT')
+        self.assertEqual(items[3]['text'], 'allowed (accept)')
+
+    def test_permission_always_lasts_for_the_session(self):
+        request_id, request = self.ask()
+        self.controller.answer_permission(request_id, True, request['permission_suggestions'])
+        self.assertTrue(run_until(lambda: not self.controller.busy))
+        self.assertEqual(self.controller.conversation.items[-1]['text'], 'allowed (acceptForSession)')
+
+    def test_permission_denied(self):
+        request_id, _request = self.ask()
+        self.controller.answer_permission(request_id, False)
+        self.assertTrue(run_until(lambda: not self.controller.busy))
+        items = self.controller.conversation.items
+        self.assertEqual(items[1]['output'], 'Denegado.')
+        self.assertTrue(items[1]['error'])
+        self.assertEqual(items[-1]['text'], 'denied')
+
+    def test_interrupt(self):
+        self.controller.send('SLOW')
+        self.assertTrue(run_until(lambda: self.fake.codex_requests('turn/start')))
+        self.controller.interrupt()
+        self.assertTrue(run_until(lambda: not self.controller.busy))
+        self.assertEqual(self.kinds(), ['user', 'note'])
+        self.assertEqual(self.controller.conversation.items[-1]['text'], 'Detenido.')
+        [interrupt] = self.fake.codex_requests('turn/interrupt')
+        self.assertEqual(interrupt['threadId'], self.controller.conversation.session_id)
+
+    def test_reopen_resumes_the_thread(self):
+        self.turn('first')
+        first = self.controller.conversation
+        self.controller.new_conversation()
+        self.turn('another')
+        self.controller.open_conversation(first)
+        self.turn('HISTORY')
+        self.assertEqual(self.fake.codex_requests('thread/resume')[-1]['threadId'], first.session_id)
+        self.assertEqual(first.items[-1]['text'], 'history: first')
+
+    def test_lost_thread_continues_with_transcript(self):
+        self.turn('first')
+        conv = self.controller.conversation
+        conv.session_id = MISSING_SESSION
+        self.controller.new_conversation()
+        self.controller.open_conversation(conv)
+        self.turn('second')
+        self.assertEqual(self.kinds(), ['user', 'assistant', 'user', 'note', 'assistant'])
+        self.assertIn('Codex', conv.items[3]['text'])
+        reply = conv.items[-1]['text']
+        self.assertIn('ChatGPT: echo (0 images): first', reply)
+        self.assertIn('second', reply)
+        self.assertNotIn(conv.session_id, (None, MISSING_SESSION))
+
+    def test_missing_binary_is_reported(self):
+        os.environ['GNOME_AI_LENS_CODEX'] = str(Path(tempfile.gettempdir()) / 'missing-codex')
+        self.controller.new_conversation()
+        self.assertTrue(self.controller.send('hello'))
+        self.assertFalse(self.controller.busy)
+        self.assertIn('No se pudo iniciar Codex', self.controller.conversation.items[-1]['text'])
+
+    def test_limits_are_shown_when_codex_starts(self):
+        self.controller.prestart()
+        self.assertTrue(run_until(lambda: self.last('show_limits') not in ('never called', [])))
+        five_hour, week = self.last('show_limits')
+        self.assertEqual((five_hour.window, five_hour.utilization), ('five_hour', 0.1))
+        self.assertEqual((week.window, week.utilization), ('seven_day', 0.3))
+        self.assertEqual(self.fake.codex_requests('thread/start'), [],
+                         'starting ahead of time must not open a thread')
+
+    def test_context_after_each_reply(self):
+        self.turn('hello')
+        self.assertTrue(run_until(lambda: self.last('show_context') == ContextUsage(21_000, 258_400)),
+                        f"context: {self.view.named('show_context')}")
+
+    def test_effort_is_the_threads_default_until_chosen(self):
+        self.turn('hello')
+        self.assertTrue(run_until(lambda: self.last('show_effort') == 'medium'))
+        self.assertNotIn('effort', self.fake.codex_requests('turn/start')[-1])
+        self.controller.set_effort('xhigh')
+        self.assertEqual(self.controller.config['codex_effort'], 'xhigh')
+        self.assertIsNone(self.controller.config['effort'], 'changed the Claude effort')
+        self.assertTrue(run_until(lambda: self.last('show_effort') == 'xhigh'))
+        self.turn('again')
+        self.assertEqual(self.fake.codex_requests('turn/start')[-1]['effort'], 'xhigh')
+
+    def test_each_conversation_keeps_its_agent(self):
+        self.turn('to chatgpt')
+        chatgpt = self.controller.conversation
+        self.assertTrue(self.controller.set_provider('claude'))
+        self.assertIsNot(self.controller.conversation, chatgpt, 'no new conversation')
+        self.assertEqual(self.controller.conversation.provider, 'claude')
+        self.turn('to claude')
+        self.assertEqual(self.controller.conversation.items[-1]['text'], 'echo (0 images): to claude')
+        self.assertEqual(len(self.fake.codex_requests('turn/start')), 1)
+        self.controller.open_conversation(chatgpt)
+        self.assertEqual(self.view.named('show_provider')[-1][0].id, 'codex')
+        self.assertEqual(self.controller.config['provider'], 'claude', 'reopening changed the default')
+        self.turn('HISTORY')
+        self.assertEqual(chatgpt.items[-1]['text'], 'history: to chatgpt')
+
+    def test_switching_agent_while_busy_is_refused(self):
+        self.controller.send('SLOW')
+        self.assertFalse(self.controller.set_provider('claude'))
+        self.controller.interrupt()
+        self.assertTrue(run_until(lambda: not self.controller.busy))
+
+    def test_limits_are_kept_per_agent(self):
+        self.turn('hello')
+        self.assertEqual(self.controller.limits[0].utilization, 0.11)
+        self.controller.set_provider('claude')
+        self.assertEqual(self.last('show_limits'), [])
+        self.turn('hello')
+        self.assertEqual(self.controller.limits[0].utilization, 0.5)
+        self.controller.set_provider('codex')
+        self.assertEqual(self.last('show_limits')[0].utilization, 0.11)
 
 
 if __name__ == '__main__':

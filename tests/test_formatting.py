@@ -25,7 +25,8 @@ class FormattingTest(unittest.TestCase):
     def test_effort_label(self):
         self.assertEqual(effort_label('xhigh'), 'Muy alto')
         self.assertEqual(effort_label(None), 'Predeterminado')
-        self.assertEqual(effort_label('ultra'), 'ultra', 'unknown levels are shown as they are')
+        self.assertEqual(effort_label('ultra'), 'Ultra')
+        self.assertEqual(effort_label('turbo'), 'turbo', 'unknown levels are shown as they are')
 
     def test_window_title(self):
         self.assertEqual(window_title('five_hour'), 'Sesión de 5 horas')

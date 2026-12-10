@@ -13,10 +13,16 @@ CONFIG_PATH = Path(GLib.get_user_config_dir()) / 'gnome-ai-lens' / 'config.json'
 HISTORY_DIR = Path(GLib.get_user_data_dir()) / 'gnome-ai-lens' / 'history'
 
 DEFAULT_CONFIG = {
+    # Agent for new conversations: "claude" (Claude Code) or "codex" (ChatGPT via Codex).
+    'provider': 'claude',
     # Claude Code model ("opus", "sonnet", "haiku" or an id); None = the user's default.
     'model': None,
     # Effort level ("low", "medium", "high", "xhigh", "max"); None = the model's default.
     'effort': None,
+    # Codex model (an id such as "gpt-6.2-sol"); None = the one in the user's Codex settings.
+    'codex_model': None,
+    # Codex reasoning effort ("low" … "ultra"); None = the model's default.
+    'codex_effort': None,
     # Tools that run without asking; everything else asks for permission in the window.
     'auto_allow': ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'],
     # Directory where Claude works.

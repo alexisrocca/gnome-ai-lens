@@ -33,6 +33,9 @@ _STDERR_LINES = 20
 class ClaudeSession:
     """Conversation with Claude Code. Events reach on_event on the GTK thread.
 
+    The rest of the app speaks this class's interface and Claude Code's event
+    vocabulary; other agents (codex.CodexSession) subclass it and translate.
+
     Besides Claude Code's own events, on_event receives {'type': '_started'} right
     after a new process starts, and {'type': '_exit', 'code', 'stderr'} when the
     process ends by itself (not when we stop it). Answers to our own control requests
@@ -42,6 +45,8 @@ class ClaudeSession:
     to free memory; the next message reopens it with --resume, keeping the context.
     It is never closed during a turn (including an unanswered permission request).
     """
+
+    program = 'Claude Code'  # shown in errors
 
     def __init__(self, config: dict, on_event: EventHandler):
         self.config = config
@@ -69,7 +74,7 @@ class ClaudeSession:
         if self.running():
             return
         argv, workdir = self.argv()
-        log.debug('starting Claude Code in %s (session %s)', workdir, self.session_id)
+        log.debug('starting %s in %s (session %s)', self.program, workdir, self.session_id)
         self.current_workdir = workdir
         self._generation += 1
         self.proc = subprocess.Popen(
@@ -83,9 +88,13 @@ class ClaudeSession:
         threading.Thread(target=self._read_stdout,
                          args=(self.proc, self._generation, stderr_reader, stderr_tail),
                          daemon=True).start()
-        self._write(protocol.control_request({'subtype': 'initialize', 'hooks': None}))
+        self._handshake()
         self._arm_idle()
         self.on_event({'type': START_EVENT})
+
+    def _handshake(self) -> None:
+        """First messages to a new process."""
+        self._write(protocol.control_request({'subtype': 'initialize', 'hooks': None}))
 
     def reset(self, session_id: str | None = None, workdir: str | None = None) -> None:
         """Stop the process; the next message resumes session_id (or starts a new session)."""
@@ -159,7 +168,7 @@ class ClaudeSession:
     def _on_idle(self) -> bool:
         self._idle_timer = 0
         if self.running() and not self.in_turn:
-            log.debug('Claude Code idle: closing it (session %s)', self.session_id)
+            log.debug('%s idle: closing it (session %s)', self.program, self.session_id)
             self.suspend()
         return GLib.SOURCE_REMOVE
 
@@ -193,14 +202,25 @@ class ClaudeSession:
         if not proc.stdin.closed:
             with contextlib.suppress(OSError):
                 proc.stdin.close()
-        log.debug('Claude Code exited with code %s', code)
+        log.debug('%s exited with code %s', self.program, code)
         stderr_reader.join(2)  # the exit reason is usually on stderr
         GLib.idle_add(self._dispatch, generation,
                       {'type': EXIT_EVENT, 'code': code, 'stderr': '\n'.join(stderr_tail)})
 
-    def _dispatch(self, generation: int, event: dict) -> bool:
-        if generation != self._generation:
-            return GLib.SOURCE_REMOVE  # from a process we already stopped
+    def _dispatch(self, generation: int, message: dict) -> bool:
+        if generation == self._generation:  # else from a process we already stopped
+            self._handle(message)
+        return GLib.SOURCE_REMOVE
+
+    def _handle(self, message: dict) -> None:
+        """A line from the process (or our own _exit event)."""
+        if message.get('type') == 'control_response':
+            self._on_response(message.get('response') or {})
+        else:
+            self._emit(message)
+
+    def _emit(self, event: dict) -> None:
+        """Track the session state an event reveals and pass the event on."""
         kind = event.get('type')
         if kind == 'system' and event.get('subtype') == 'init':
             self.session_id = event.get('session_id') or self.session_id
@@ -210,11 +230,7 @@ class ClaudeSession:
         elif kind == EXIT_EVENT:
             self.in_turn = False
             self._disarm_idle()
-        if kind == 'control_response':
-            self._on_response(event.get('response') or {})
-        else:
-            self.on_event(event)
-        return GLib.SOURCE_REMOVE
+        self.on_event(event)
 
     def _on_response(self, response: dict) -> None:
         on_response = self._pending.pop(response.get('request_id'), None)

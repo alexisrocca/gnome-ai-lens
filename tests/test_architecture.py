@@ -13,12 +13,13 @@ PACKAGE = Path(__file__).resolve().parent.parent / 'src' / 'gnome_ai_lens'
 # package -> gnome_ai_lens packages it may import
 ALLOWED = {
     'claude': set(),
+    'codex': {'claude'},
     'rendering': set(),
     'desktop': set(),
-    'conversation': {'claude', 'desktop'},
+    'conversation': {'claude', 'codex', 'desktop'},
 }
 # No GTK: usable and testable without a display.
-NO_GTK = {'claude', 'conversation', 'rendering'}
+NO_GTK = {'claude', 'codex', 'conversation', 'rendering'}
 GTK_MODULES = {'Gtk', 'Gdk', 'Adw'}
 
 
