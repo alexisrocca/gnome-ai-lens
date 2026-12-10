@@ -25,6 +25,7 @@ VIEW_WIDTH = 800
 CONTENT_WIDTH = 480
 SMALL_VIEW, SMALL_CONTENT = 700, 400
 WIDE_VIEW, WIDE_CONTENT = 900, 560
+STYLES = ('frosted', 'shade')  # config 'immersive_style'; CSS classes of the window
 RECENT = 30 * 60       # seconds after closing the chat during which it is continued
 POPS = 6               # bubbles that pop in, one after the other
 POP = 320              # ms of a bubble's pop (style.css: immersive-pop)
@@ -110,6 +111,8 @@ class ImmersiveView(Adw.Window):
         chat.add_window_controllers(self)
         chat.connect_history_shown(self._on_history)
         chat.connect_conversation_shown(self._on_conversation)
+        chat.connect_appearance_changed(self.apply_style)
+        self.apply_style()
         self.connect('notify::visible', lambda w, _p: w.get_visible() or w._on_hidden())
 
     @staticmethod
@@ -122,6 +125,16 @@ class ImmersiveView(Adw.Window):
                 breakpoint.add_setter(widget, name, width)
             else:
                 widget.set_property(name, width)
+
+    def apply_style(self):
+        """The look chosen in Preferences (style.css: window.immersive.frosted/.shade)."""
+        style = self.chat.config.get('immersive_style')
+        style = style if style in STYLES else STYLES[0]
+        for name in STYLES:
+            if name == style:
+                self.add_css_class(name)
+            else:
+                self.remove_css_class(name)
 
     @property
     def recent(self):

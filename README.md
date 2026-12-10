@@ -30,9 +30,9 @@ API: utiliza el plan contratado de Claude o de ChatGPT.
 El ícono del panel ofrece las mismas acciones y la opción de iniciar una conversación nueva.
 
 La **vista inmersiva** muestra el chat completo sobre el borde derecho de la pantalla,
-en un panel esmerilado que desenfoca lo que queda detrás (en GNOME 51 o posterior),
-precedido por un degradado que se oscurece hacia el borde, con cada parte de la
-conversación en un globo. Su ancho se adapta al ancho lógico de la
+con cada parte de la conversación en un globo. Su estilo se elige en Preferencias →
+Apariencia: un panel esmerilado que desenfoca lo que queda detrás (en GNOME 51 o
+posterior) o un degradado que se oscurece hacia el borde, sin desenfoque. Su ancho se adapta al ancho lógico de la
 pantalla, de modo que en pantallas chicas o con escalado no cubre la mayor parte. Entra deslizándose desde fuera del borde y sale de la misma forma, mientras los
 globos aparecen uno tras otro desde el último mensaje, y ofrece las mismas funciones que la ventana: historial (que se
 abre desde la derecha, también en globos), búsqueda, menú, adjuntos, permisos, modelo y

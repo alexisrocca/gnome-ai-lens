@@ -509,28 +509,34 @@ window.immersive {
   outline: none;
 }
 
-.immersive-shade {
-  /* Eased (smoothstep), so that it shows no bands nor where it ends. */
-  background-image: linear-gradient(to right, rgb(0 0 0 / 0.0%) 0%,
-                                    rgb(0 0 0 / 1.4%) 10%,
-                                    rgb(0 0 0 / 5.2%) 20%,
-                                    rgb(0 0 0 / 10.8%) 30%,
-                                    rgb(0 0 0 / 17.6%) 40%,
-                                    rgb(0 0 0 / 25.0%) 50%,
-                                    rgb(0 0 0 / 32.4%) 60%,
-                                    rgb(0 0 0 / 39.2%) 70%,
-                                    rgb(0 0 0 / 44.8%) 80%,
-                                    rgb(0 0 0 / 48.6%) 90%,
-                                    rgb(0 0 0 / 50.0%) 100%);
-}
-
-/* Under the chat: a frosted panel. The compositor blurs what is behind it (GTK asks
-   for it through the Wayland background effect protocol; without it, the panel is
-   only darker). Its edge is marked on purpose, with a faint light line. */
-.immersive-floor {
+/* Two looks (Preferences, immersive.py: STYLES). Frosted: the chat in a panel that the
+   compositor blurs what is behind (GTK asks for it through the Wayland background
+   effect protocol; without it, the panel is only darker), with a marked edge and no
+   shade around it. Shade: no blur; a shade that darkens up to the chat, eased
+   (smoothstep) so that it shows no bands nor where it ends, and dark enough under the
+   chat to read on any background. */
+window.immersive.frosted .immersive-floor {
   background-color: rgb(0 0 0 / 58%);
   backdrop-filter: blur(24px);
   box-shadow: inset 1px 0 rgb(255 255 255 / 10%), -1px 0 rgb(0 0 0 / 30%);
+}
+
+window.immersive.shade .immersive-shade {
+  background-image: linear-gradient(to right, rgb(0 0 0 / 0.0%) 0%,
+                                    rgb(0 0 0 / 2.3%) 10%,
+                                    rgb(0 0 0 / 8.5%) 20%,
+                                    rgb(0 0 0 / 17.7%) 30%,
+                                    rgb(0 0 0 / 28.9%) 40%,
+                                    rgb(0 0 0 / 41.0%) 50%,
+                                    rgb(0 0 0 / 53.1%) 60%,
+                                    rgb(0 0 0 / 64.3%) 70%,
+                                    rgb(0 0 0 / 73.5%) 80%,
+                                    rgb(0 0 0 / 79.7%) 90%,
+                                    rgb(0 0 0 / 82.0%) 100%);
+}
+
+window.immersive.shade .immersive-floor {
+  background-color: rgb(0 0 0 / 82%);
 }
 
 .immersive-content {

@@ -73,6 +73,7 @@ class LensWindow(Adw.ApplicationWindow):
         self.history_panel.connect('delete', lambda p, conv: self.delete_conversation(conv))
         self.history_panel.set_conversations(history.load_all())
         self._conversation_shown = []  # callbacks (connect_conversation_shown)
+        self._appearance_changed = []  # callbacks (connect_appearance_changed)
         self._build()
         self.controller = ConversationController(config, history, self)
         self.hidden_at = float('-inf')  # when the window was last hidden (monotonic)
@@ -259,6 +260,14 @@ class LensWindow(Adw.ApplicationWindow):
     def connect_history_shown(self, callback):
         """Call callback() when the history is shown or hidden."""
         self._split.connect('notify::show-sidebar', lambda *a: callback())
+
+    def connect_appearance_changed(self, callback):
+        """Call callback() when an appearance setting changes (Preferences)."""
+        self._appearance_changed.append(callback)
+
+    def appearance_changed(self):
+        for callback in self._appearance_changed:
+            callback()
 
     def connect_conversation_shown(self, callback):
         """Call callback() when another conversation (or a new one) takes the chat."""

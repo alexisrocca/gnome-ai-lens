@@ -880,6 +880,15 @@ def step_immersive_wide(app, win):
     check(width == CONTENT_WIDTH, f'the chat keeps its width, wide content and all ({width} px)')
     check(win._new_button.compute_point(view, Graphene.Point())[1].x > view.get_width() / 2,
           'the new conversation button is on the right too')
+    check(view.has_css_class('frosted') and not view.has_css_class('shade'),
+          'it is a frosted panel by default')
+    prefs = PreferencesDialog(win)
+    prefs._style_row.set_selected(1)
+    check(view.has_css_class('shade') and not view.has_css_class('frosted')
+          and win.config['immersive_style'] == 'shade' and not prefs._changed,
+          'choosing the shade in Preferences applies it at once, with no restart')
+    prefs._style_row.set_selected(0)
+    check(view.has_css_class('frosted'), 'and the frosted panel comes back')
     print(f'  (immersive view {view.get_width()}×{view.get_height()})')
     win.composer.set_text(IMMERSIVE_SAY)
     win.composer.emit('submit', '')

@@ -91,13 +91,17 @@ enfoque utiliza la extensión ddterm.
 El ancho de la ventana lo fija `immersive.js` según el ancho lógico del área de trabajo
 (1000, 800 o 620 px); la aplicación deriva de ese ancho, mediante puntos de quiebre de
 libadwaita, el del chat (560, 480 o 400 px), que un `Adw.Clamp` mantiene exacto aunque
-el contenido sea más ancho. El desenfoque de lo que queda detrás del chat es nativo: la regla CSS `backdrop-filter`
+el contenido sea más ancho. La vista tiene dos estilos, que se eligen en Preferencias (clave `immersive_style` de la
+configuración) y se aplican de inmediato como clases CSS de la ventana: `frosted`, un
+panel esmerilado, y `shade`, un degradado sin desenfoque. En el estilo esmerilado, el
+desenfoque de lo que queda detrás del chat es nativo: la regla CSS `backdrop-filter`
 del panel sobre el que se apoya el chat hace que GTK (4.24 o posterior) solicite al
 compositor, mediante el protocolo de Wayland `ext-background-effect-v1`, que desenfoque esa
 zona. GNOME Shell lo admite desde la versión 51 y determina la intensidad. Como el
 protocolo aplica un desenfoque uniforme a toda la zona, el chat se presenta como un panel
-esmerilado de borde definido, a la izquierda del cual el degradado se oscurece de forma
-gradual. Sin compatibilidad con el protocolo, el panel solo se oscurece.
+esmerilado de borde definido. Sin compatibilidad con el protocolo, el panel solo se
+oscurece. En el estilo de degradado, este se oscurece de forma gradual hasta el chat y es
+más intenso debajo de él, para que el texto se lea sobre cualquier fondo.
 
 ## Recorrido de un mensaje
 

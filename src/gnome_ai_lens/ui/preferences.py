@@ -69,8 +69,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self._config = window.config
         self._changed = False
         page = Adw.PreferencesPage()
-        for group in (self._claude_group(), self._tools_group(), self._shortcuts_group(),
-                      self._history_group()):
+        for group in (self._claude_group(), self._tools_group(), self._appearance_group(),
+                      self._shortcuts_group(), self._history_group()):
             page.add(group)
         self.add(page)
         self.connect('closed', self._on_closed)
@@ -117,6 +117,22 @@ class PreferencesDialog(Adw.PreferencesDialog):
         idle.set_value(self._config.get('idle_minutes') or 0)
         idle.connect('notify::value', lambda row, _p: self._set_idle(int(row.get_value())))
         group.add(idle)
+        return group
+
+    def _appearance_group(self):
+        group = Adw.PreferencesGroup(title='Apariencia')
+        styles = [('frosted', 'Panel esmerilado'), ('shade', 'Degradado')]
+        keys = [key for key, _ in styles]
+        current = self._config.get('immersive_style')
+        style = Adw.ComboRow(title='Vista inmersiva',
+                             subtitle='Esmerilado: desenfoca lo que queda detrás del chat. '
+                                      'Degradado: sin desenfoque, más oscuro.',
+                             model=Gtk.StringList.new([name for _, name in styles]),
+                             selected=keys.index(current) if current in keys else 0)
+        style.connect('notify::selected',
+                      lambda row, _p: self._set_appearance('immersive_style', keys[row.get_selected()]))
+        group.add(style)
+        self._style_row = style
         return group
 
     def _tools_group(self):
@@ -180,6 +196,13 @@ class PreferencesDialog(Adw.PreferencesDialog):
         changed = self._changed
         self._set('idle_minutes', minutes)
         self._changed = changed
+
+    def _set_appearance(self, key, value):
+        """Applied at once, with no restart."""
+        changed = self._changed
+        self._set(key, value)
+        self._changed = changed
+        self._window.appearance_changed()
 
     def _set_tools(self, tools, enabled):
         allowed = [t for t in self._config.get('auto_allow') or [] if t not in tools]
