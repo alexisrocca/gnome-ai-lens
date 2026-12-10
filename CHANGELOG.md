@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.7.0
 
 - **Reintentar** desde el aviso de error: envía de nuevo el último mensaje con sus adjuntos.
 - **Razonamiento** visible (Claude y ChatGPT), plegado en una línea sobre la respuesta.
