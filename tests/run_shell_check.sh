@@ -29,7 +29,7 @@ if [[ -z "${GNOME_AI_LENS_IN_BUS:-}" ]]; then
       "$ext/capture.js"
   # Report where the immersive view ends up (after any later move by the window manager).
   # shellcheck disable=SC2016  # JavaScript template, not shell
-  sed -i 's|^    win.make_above();|&\n    const report = () => { const r = win.get_frame_rect(); console.log(`immersive at ${r.x} ${r.y} ${r.width} ${r.height}`); };\n    report();\n    win.connect("position-changed", report);\n    win.connect("size-changed", report);|' \
+  sed -i 's|^        win.make_above();|&\n    const report = () => { const r = win.get_frame_rect(); console.log(`immersive at ${r.x} ${r.y} ${r.width} ${r.height}`); };\n    report();\n    win.connect("position-changed", report);\n    win.connect("size-changed", report);|' \
       "$ext/immersive.js"
   sed "s|@BINDIR@|$root/home/.local/bin|" data/local.arocca.GnomeAILens.desktop.in \
       > "$root/data/applications/local.arocca.GnomeAILens.desktop"

@@ -31,8 +31,10 @@ El ícono del panel ofrece las mismas acciones y la opción de iniciar una conve
 
 La **vista inmersiva** muestra el chat completo sobre el borde derecho de la pantalla,
 sobre un degradado que se oscurece hacia el borde, con cada parte de la conversación en
-un globo. Entra y sale con una animación y ofrece las mismas funciones que la ventana:
-historial, búsqueda, menú, adjuntos, permisos, modelo y esfuerzo. Si hay una conversación
+un globo. Entra con un fundido que se desliza desde el borde, mientras los globos
+aparecen uno tras otro, y ofrece las mismas funciones que la ventana: historial (que se
+abre desde la derecha, también en globos), búsqueda, menú, adjuntos, permisos, modelo y
+esfuerzo. No se puede arrastrar como una ventana. Si hay una conversación
 abierta, o cerrada hace menos de 30 minutos, la continúa; en caso contrario, empieza una
 nueva. Esc, un clic sobre el degradado o el mismo atajo la cierran, y el botón
 *Abrir en una ventana* pasa el chat a la ventana habitual.

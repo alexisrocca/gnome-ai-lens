@@ -70,9 +70,17 @@ La extensión sigue el mismo criterio: `capture.js` (selección y captura de la 
 `windows.js` (lista de ventanas abiertas y captura de una ventana o de la pantalla),
 `launcher.js` (ejecución de la aplicación con un token de activación), `immersive.js`
 (ubicación de la vista inmersiva contra el borde derecho y a la altura de la pantalla, que
-una aplicación de Wayland no puede fijar por sí misma; la reconoce por el identificador de
-la aplicación y el título de la ventana), `indicator.js`
+una aplicación de Wayland no puede fijar por sí misma, y su animación de entrada; la
+reconoce por el identificador de la aplicación y el título de la ventana), `indicator.js`
 (ícono y menú del panel) y `extension.js`, que únicamente los conecta.
+
+En GNOME 51, `immersive.js` fija la posición y el tamaño de la vista inmersiva con la
+señal `configure` de `MetaWindow`, antes de que se dibuje el primer cuadro, de modo que la
+ventana nace en su lugar; en GNOME 49 y 50 la ubica cuando se muestra. Reemplaza el efecto
+de apertura del gestor de ventanas (`Main.wm.skipNextEffect`) por un fundido con
+desplazamiento que dibuja el compositor sobre el actor de la ventana, independiente de la
+velocidad de dibujo de la aplicación; la aplicación solo anima la aparición de los globos y
+la salida. El mismo enfoque utiliza la extensión ddterm.
 
 ## Recorrido de un mensaje
 

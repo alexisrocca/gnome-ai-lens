@@ -38,7 +38,7 @@ from gnome_ai_lens.ui.widgets import (
 )
 from gnome_ai_lens.ui.widgets.common import GtkSource, HighlightedCode
 
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Graphene, Gtk
 
 HERE = Path(__file__).resolve().parent
 MISSING = '00000000-0000-0000-0000-000000000000'
@@ -67,7 +67,6 @@ def render(widget, name, background=None):
         return
     snapshot = Gtk.Snapshot()
     if background:  # widgets drawn on a transparent window
-        from gi.repository import Graphene
         rect = Graphene.Rect().init(0, 0, widget.get_width(), widget.get_height())
         snapshot.append_color(background, rect)
     Gtk.WidgetPaintable.new(widget).snapshot(snapshot, widget.get_width(), widget.get_height())
@@ -844,6 +843,16 @@ def step_immersive_shown(app, win):
     check(view.activate_action('win.search', None) and win._search_bar.get_search_mode(),
           "the window's actions work from it")
     win.close_search()
+    from gnome_ai_lens.ui.immersive import drags_window
+    check(drags_window(win._title) and not drags_window(win._sidebar_button),
+          'its header does not drag the window, its buttons still work')
+    check(win._split.get_sidebar_position() == Gtk.PackType.END
+          and win._sidebar_button.compute_point(view, Graphene.Point())[1].x > view.get_width() / 2,
+          'the history and its button are on the right')
+    win.toggle_history()
+    check(win._split.get_show_sidebar() and win.history_panel.first_rows(1)
+          and win.history_panel.first_rows(1)[0].has_css_class('pop'), 'and it pops its conversations in')
+    win.toggle_history()
     print(f'  (immersive view {view.get_width()}×{view.get_height()})')
     win.composer.set_text(IMMERSIVE_SAY)
     win.composer.emit('submit', '')
@@ -866,7 +875,8 @@ def step_immersive_closed(app, win):
     view = app.immersive
     if view.get_visible():
         return False  # still sliding out
-    check(win.chat.get_root() is win and not win.get_visible(), 'then the window gets the chat back')
+    check(win.chat.get_root() is win and not win.get_visible()
+          and win._split.get_sidebar_position() == Gtk.PackType.START, 'then the window gets the chat back')
     win.hidden_at -= 31 * 60
     app.toggle_immersive()
     return True

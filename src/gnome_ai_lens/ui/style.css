@@ -523,7 +523,16 @@ window.immersive {
 .immersive-content headerbar {
   background: none;
   box-shadow: none;
+  border: none;
   color: white;
+}
+
+/* No lines between the sections on the shade: neither the bars' borders nor the
+   shading where the conversation scrolls under them. */
+.immersive-content scrolledwindow > undershoot,
+.immersive-content scrolledwindow > overshoot {
+  background: none;
+  box-shadow: none;
 }
 
 .immersive-content .assistant-message,
@@ -561,4 +570,70 @@ window.immersive {
 
 .immersive-content .user-message > .message-actions {
   color: white;
+}
+
+/* The history comes in from the edge, each conversation in a bubble. */
+.immersive-content .sidebar-pane {
+  background-color: rgb(0 0 0 / 62%);
+  color: white;
+  box-shadow: none;
+}
+
+.immersive-content .sidebar-pane .navigation-sidebar {
+  background: none;
+  color: white;
+}
+
+.immersive-content .navigation-sidebar > row.history-row {
+  background-color: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  border-radius: 14px;
+  margin: 3px 6px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+.immersive-content .navigation-sidebar > row.history-row:selected {
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}
+
+/* GNOME Shell (the extension) fades the window in sliding from the edge; over it the
+   bubbles pop in one after the other (immersive.py: POP, POP_START, POP_STEP). Going
+   out, the shade and the chat fade towards the edge (LEAVE). */
+@keyframes immersive-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes immersive-out {
+  to {
+    opacity: 0;
+    transform: translateX(80px);
+  }
+}
+
+window.immersive .pop {
+  animation: immersive-pop 360ms ease-out both;
+}
+
+window.immersive .pop-0 { animation-delay: 160ms; }
+window.immersive .pop-1 { animation-delay: 210ms; }
+window.immersive .pop-2 { animation-delay: 260ms; }
+window.immersive .pop-3 { animation-delay: 310ms; }
+window.immersive .pop-4 { animation-delay: 360ms; }
+window.immersive .pop-5 { animation-delay: 410ms; }
+
+window.immersive.leaving .immersive-shade,
+window.immersive.leaving .immersive-content {
+  animation: immersive-out 220ms cubic-bezier(0.7, 0, 0.84, 0) both;
 }

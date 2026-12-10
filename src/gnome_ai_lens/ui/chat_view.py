@@ -246,6 +246,12 @@ class ChatView(Gtk.Stack):
             yield child
             child = child.get_next_sibling()
 
+    def latest(self, count):
+        """The last `count` items, oldest first, or the empty page if there are none."""
+        if self.get_visible_child_name() == 'empty':
+            return [self._empty]
+        return list(self.children())[-count:]
+
     # --- status
 
     def set_status(self, text):

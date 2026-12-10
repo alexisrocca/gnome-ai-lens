@@ -70,6 +70,15 @@ class HistoryPanel(Adw.Bin):
     def __len__(self):
         return len(self._rows)
 
+    def first_rows(self, count):
+        """The first `count` rows shown (with the search filter), top first."""
+        rows, row = [], self._list.get_first_child()
+        while row and len(rows) < count:
+            if isinstance(row, HistoryRow) and row.get_child_visible():
+                rows.append(row)
+            row = row.get_next_sibling()
+        return rows
+
     @property
     def query(self):
         """What the history search is filtering by ('' for nothing)."""

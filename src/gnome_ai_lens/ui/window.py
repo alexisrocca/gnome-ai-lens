@@ -82,11 +82,12 @@ class LensWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         self._title = Adw.WindowTitle(title=APP_TITLE)
         header.set_title_widget(self._title)
-        sidebar_button = Gtk.ToggleButton(icon_name='sidebar-show-symbolic',
-                                          tooltip_text='Historial (F9)')
+        self._sidebar_button = sidebar_button = Gtk.ToggleButton(icon_name='sidebar-show-symbolic',
+                                                                 tooltip_text='Historial (F9)')
         header.pack_start(sidebar_button)
-        header.pack_start(Gtk.Button(icon_name='list-add-symbolic', action_name='app.new',
-                                     tooltip_text='Nueva conversación (Ctrl+N)'))
+        self._new_button = Gtk.Button(icon_name='list-add-symbolic', action_name='app.new',
+                                      tooltip_text='Nueva conversación (Ctrl+N)')
+        header.pack_start(self._new_button)
         menu = Gio.Menu()
         menu.append('Nueva conversación', 'app.new')
         menu.append('Historial', 'app.history')
@@ -219,7 +220,10 @@ class LensWindow(Adw.ApplicationWindow):
         self._was_collapsed = self._split.get_collapsed()
         self.set_content(None)
         slot.set_child(self._toasts)
-        self._split.set_collapsed(True)  # the history goes over the chat
+        self._split.set_collapsed(True)  # the history goes over the chat…
+        self._split.set_sidebar_position(Gtk.PackType.END)  # …from the screen's edge
+        self._header.remove(self._sidebar_button)
+        self._header.pack_end(self._sidebar_button)
         self._header.set_decoration_layout(':close')
         self._to_window.set_visible(True)
 
@@ -227,8 +231,21 @@ class LensWindow(Adw.ApplicationWindow):
         self._toasts.get_parent().set_child(None)
         self.set_content(self._toasts)
         self._split.set_collapsed(self._was_collapsed)
+        self._split.set_sidebar_position(Gtk.PackType.START)
+        for button in (self._sidebar_button, self._new_button):
+            self._header.remove(button)
+            self._header.pack_start(button)
         self._header.set_decoration_layout(None)
         self._to_window.set_visible(False)
+
+    @property
+    def history_shown(self):
+        return self._split.get_show_sidebar()
+
+    def bubbles(self, count=6):
+        """The latest parts of the conversation (or its empty page), oldest first: what
+        the immersive view pops in."""
+        return self.chat.latest(count)
 
     # --- actions (used by the app, shortcuts and panels)
 
