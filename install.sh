@@ -149,7 +149,7 @@ live_reload_command() {
     find "$live" -mindepth 1 -maxdepth 1 -type d | sort | head -n -1 | xargs -r rm -rf
   fi
   mkdir -p "$dir"
-  cp -r "$DATA_HOME/gnome-shell/extensions/$UUID" "$dir/"
+  cp -R "$DATA_HOME/gnome-shell/extensions/$UUID" "$dir/"
   printf '%s' "const em = Main.extensionManager; const old = em.lookup('$UUID'); " \
     "await em.unloadExtension(old); const ext = em.createExtensionObject('$UUID', " \
     "Gio.File.new_for_path('$dir/$UUID'), old.type); ext.metadata.version = old.metadata.version; " \
