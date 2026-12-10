@@ -7,7 +7,8 @@ Covers: attached capture → stored reply → permission → new conversation �
 reopen (--resume) → lost session (transcript) → reload from disk →
 preferences → context, usage limits and effort → capture request over D-Bus →
 window picker to a mock extension → formulas →
-idle timeout and --resume.
+idle timeout and --resume → ChatGPT → grouped steps, composer and a small window →
+charts and images in a reply.
 """
 
 import os
@@ -21,9 +22,16 @@ from gnome_ai_lens.conversation import History
 from gnome_ai_lens.desktop.capture import SHELL_BUS, SHELL_IFACE, SHELL_PATH
 from gnome_ai_lens.rendering.latex_image import renderer_available
 from gnome_ai_lens.ui.preferences import PreferencesDialog
-from gnome_ai_lens.ui.widgets import AssistantMessage, MathBlock, PermissionCard
+from gnome_ai_lens.ui.widgets import (
+    AssistantMessage,
+    ChartBlock,
+    ImageBlock,
+    MathBlock,
+    PermissionCard,
+    StepGroup,
+)
 
-from gi.repository import Adw, GdkPixbuf, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 
 HERE = Path(__file__).resolve().parent
 MISSING = '00000000-0000-0000-0000-000000000000'
@@ -420,13 +428,102 @@ def step_codex_done(app, win):
     return True
 
 
+def step_steps(app, win):
+    print('Grouped steps')
+    win.send('STEPS')
+
+
+def step_steps_done(app, win):
+    group = [w for w in win.chat.children() if isinstance(w, StepGroup)][-1]
+    check(len(group) == 3 and all(step.finished for step in group.steps),
+          'consecutive steps are grouped')
+    check(group._header.get_visible() and not group.expanded, 'the group starts folded')
+    check(group._title.get_label() == '3 pasos' and group._count.get_label() == '1 con error',
+          f'its line sums them up: {group._title.get_label()}, {group._count.get_label()}')
+    check(group.steps[0].title == 'Leer un archivo', 'steps read as actions')
+    group.toggle()
+    group.steps[-1].toggle()
+    check(group.expanded and group.steps[-1].expanded, 'the group and a step open')
+    app.group = group
+
+
+def step_composer(app, win):
+    render(win, 'pasos.png')
+    print('Composer')
+    composer = win.composer
+    check(not composer._send.get_sensitive(), 'with nothing written, send is disabled')
+    composer._on_key(None, Gdk.KEY_Up, 0, 0)
+    check(composer.text == 'STEPS', '↑ brings back the last message')
+    check(composer._send.get_sensitive(), 'with text, send is enabled')
+    win.activate_action('win.edit-message', GLib.Variant('s', 'corregido'))
+    check(composer.text == 'corregido', '"Editar" puts a message back in the composer')
+    composer.take()
+    print('Small window')
+    win.set_default_size(360, 420)
+
+
+def step_small(app, win):
+    import json
+    bar = win.status_bar
+    if not bar.compact:
+        return False  # not laid out at the new size yet
+    width = win.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    check(width <= 360, f'everything fits in 360 px (needs {width})')
+    check(not bar._effort_label.get_label().startswith('Esfuerzo'), 'the status bar is compact')
+    check(win.composer.input_scroller.get_max_content_height() == win.composer.MAX_HEIGHT_SHORT,
+          'in a short window the composer grows less')
+    render(win, 'angosta.png')
+    win.set_visible(False)
+    saved = json.loads(Path(app.config_path).read_text())
+    check((saved['window_width'], saved['window_height']) == (360, 420),
+          'the size is remembered when the window hides')
+    return True
+
+
+def blocks_of(win, kind):
+    return [block for message in win.chat.children() if isinstance(message, AssistantMessage)
+            for block in message._content if isinstance(block, kind)]
+
+
+def step_media(app, win):
+    print('Charts and images')
+    app.present()
+    win.set_default_size(500, 720)
+    win.new_conversation()
+    win.send('SAY:Así quedó:\n'
+             '```chart\n{"type": "bar", "title": "Ventas por mes", "x": ["ene", "feb", "mar"], '
+             '"series": [{"name": "2025", "values": [3, 5, 4]}, '
+             '{"name": "2026", "values": [4, 6, 7]}]}\n```\n'
+             f'![La captura]({SHOT})\n'
+             '![Remota](https://example.com/x.png)')
+
+
+def step_media_done(app, win):
+    images = blocks_of(win, ImageBlock)
+    if not any(image.loaded for image in images):
+        return False  # the local file is still loading
+    [chart] = blocks_of(win, ChartBlock)
+    check(chart.chart is not None and chart.chart.title == 'Ventas por mes', 'the chart was read')
+    from gnome_ai_lens.rendering.chart import renderer_available as charts_available
+    if charts_available():
+        check(chart.rendered, 'and drawn as an image')
+    local, remote = images
+    check(local.loaded, 'a local image is shown')
+    check(not remote.loaded, 'an image from the internet waits for a click')
+    render(win, 'graficos.png')
+    chart._switch()
+    check(chart._views.get_visible_child_name() == 'data', 'the chart opens as a table')
+    return True
+
+
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
          step_reopen_done, step_lost_done, step_wide, step_preferences, step_preferences_done,
          step_preferences_applied, step_status, step_effort, step_capture_request, step_math,
          step_picker_open, step_picker_listed, step_picker_window, step_picker_screen,
          step_picker_screen_done, step_picker_failure, step_picker_failure_done, step_picker_empty,
          step_math_shot, step_math_theme,
-         step_idle, step_idle_resumed, step_codex_permission, step_codex_done]
+         step_idle, step_idle_resumed, step_codex_permission, step_codex_done,
+         step_steps, step_steps_done, step_composer, step_small, step_media, step_media_done]
 
 
 def runner(app):

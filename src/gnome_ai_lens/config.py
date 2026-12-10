@@ -33,6 +33,9 @@ DEFAULT_CONFIG = {
     'max_image_side': 2000,
     # Idle minutes before Claude Code is closed (resumed with --resume); 0 = never.
     'idle_minutes': 10,
+    # Size of the window when it was last hidden (restored on the next start).
+    'window_width': 500,
+    'window_height': 720,
 }
 
 

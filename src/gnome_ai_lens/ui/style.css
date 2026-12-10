@@ -1,7 +1,16 @@
+/* A user turn starts with more room above it than the steps of a reply. */
+.messages > .user-message {
+  margin-top: 8px;
+}
+
+.messages > .user-message:first-child {
+  margin-top: 0;
+}
+
 .user-bubble {
   background-color: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
-  border-radius: 14px;
-  padding: 8px 12px;
+  border-radius: 18px 18px 6px 18px;
+  padding: 9px 14px;
 }
 
 .code-block {
@@ -29,6 +38,23 @@
   padding: 0;
 }
 
+.media-button {
+  padding: 0;
+  border-radius: 10px;
+}
+
+.chart-block,
+.image-block {
+  margin: 4px 0;
+}
+
+.chart-table {
+  padding: 10px 12px;
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+  border-radius: 8px;
+  font-size: 0.9em;
+}
+
 /* Secondary buttons revealed on hover (or on keyboard focus). */
 .reveal {
   opacity: 0;
@@ -42,17 +68,49 @@
   opacity: 1;
 }
 
-.message-action {
-  padding: 2px 8px;
-  min-height: 0;
-  font-size: 0.9em;
-  opacity: 0.55;
+/* Copy / edit under each message: shown on hover; the space stays reserved so
+   nothing moves. The latest reply keeps them visible. */
+.message-actions {
+  opacity: 0;
   transition: opacity 120ms ease-out;
 }
 
-.assistant-message:hover .message-action,
-.message-action:focus-visible {
+.user-message:hover .message-actions,
+.assistant-message:hover .message-actions,
+.messages > .assistant-message:last-child .message-actions,
+.message-actions:focus-within {
   opacity: 1;
+}
+
+.message-action {
+  padding: 2px 8px;
+  min-height: 0;
+  min-width: 0;
+  font-size: 0.88em;
+  color: color-mix(in srgb, currentColor 70%, transparent);
+}
+
+.message-action:hover {
+  color: currentColor;
+}
+
+.chat-notice {
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.chat-note {
+  color: color-mix(in srgb, currentColor 65%, transparent);
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.chat-error {
+  color: var(--error-color);
+  background-color: color-mix(in srgb, var(--error-bg-color) 12%, transparent);
+}
+
+.chat-notice .notice-icon {
+  margin-top: 2px;
 }
 
 .attachment {
@@ -73,13 +131,64 @@
   box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
 }
 
-.tool-row .tool-output {
-  padding: 6px 0 0 26px;
+/* Steps: one line each, opening to the detail and the output. */
+.step-header {
+  padding: 4px 8px;
+  margin: 0 -8px;
+  min-height: 0;
+  font-weight: normal;
+  border-radius: 8px;
+}
+
+.step-title {
+  font-weight: 600;
+}
+
+.step-detail {
   font-size: 0.9em;
 }
 
+.step-state {
+  min-width: 16px;
+}
+
+.chevron {
+  opacity: 0.55;
+}
+
+.step-body {
+  margin: 2px 0 6px 24px;
+}
+
+.step-output-box {
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+  border-radius: 8px;
+}
+
+.step-output {
+  padding: 8px 10px;
+  font-size: 0.88em;
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+
+.step-output.error {
+  color: var(--error-color);
+}
+
+/* The steps of an opened group hang from a line under its icon. */
+.step-list {
+  margin: 2px 0 4px 7px;
+  padding-left: 9px;
+  border-left: 2px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
 .permission {
-  padding: 12px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent-bg-color) 45%, transparent);
+}
+
+.permission.answered {
+  border-color: transparent;
 }
 
 .permission.answered {
@@ -94,9 +203,20 @@
 
 .composer {
   background-color: var(--view-bg-color);
-  border-radius: 20px;
+  border-radius: 22px;
   padding: 4px;
-  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent),
+              0 1px 3px rgb(0 0 0 / 8%);
+  transition: box-shadow 150ms ease-out;
+}
+
+.composer:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 55%, transparent),
+              0 1px 3px rgb(0 0 0 / 8%);
+}
+
+.send-button:disabled {
+  opacity: 0.4;
 }
 
 .composer textview,

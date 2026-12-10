@@ -67,3 +67,12 @@ def resets(timestamp, now=None):
     if days < 7:
         return f'el {WEEKDAYS[day.weekday()]} {day.day} a las {hour}'
     return f'el {day.day} {MONTHS[day.month - 1]} a las {hour}'
+
+
+def duration(seconds):
+    """'8 s', '1 min 05 s', '12 min'."""
+    seconds = int(seconds)
+    if seconds < 60:
+        return f'{seconds}\u00a0s'
+    minutes, seconds = divmod(seconds, 60)
+    return f'{minutes}\u00a0min {seconds:02d}\u00a0s' if minutes < 10 else f'{minutes}\u00a0min'

@@ -21,7 +21,7 @@ from gi.repository import GLib
 from ..claude import ClaudeSession, protocol
 from ..claude.prompts import DEFAULT_QUESTION, capture_label, transcript_block
 from ..claude.session import EXIT_EVENT, START_EVENT
-from ..claude.tools import clip, tool_result_text
+from ..claude.tools import clip, tool_result_text, tool_title
 from ..claude.usage import ContextUsage, UsageLimit, applied_effort, parse_context, parse_limits
 from ..desktop.images import image_png
 from . import providers
@@ -349,7 +349,7 @@ class ConversationController:
                 self._status('Escribiendo…')
             elif block.get('type') == 'tool_use':
                 self._finish_reply()
-                self._status(f"Preparando {block.get('name', '')}…")
+                self._status(f"{tool_title(block.get('name', ''))}…")
         elif kind == 'content_block_delta':
             delta = ev.get('delta', {})
             if delta.get('type') == 'text_delta' and self._reply is not None:
@@ -370,7 +370,7 @@ class ConversationController:
                 {'kind': 'tool', 'name': block['name'], 'input': clip(tool_input)})
             self._running_tools.add(block['id'])
             self.view.add_tool(block['id'], block['name'], tool_input)
-            self._status(f"Usando {block['name']}…")
+            self._status(f"{tool_title(block['name'])}…")
 
     def _on_tool_results(self, event: dict) -> None:
         content = event.get('message', {}).get('content')

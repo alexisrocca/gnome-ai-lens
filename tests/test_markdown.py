@@ -107,3 +107,24 @@ class InlineMathTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MediaBlocksTest(unittest.TestCase):
+    def test_image_alone_on_its_line(self):
+        self.assertEqual(markdown_blocks('Mirá:\n![Uso de CPU](/tmp/cpu.png "título")\nListo.'),
+                         [('text', 'Mirá:'), ('image', ('Uso de CPU', '/tmp/cpu.png')),
+                          ('text', 'Listo.')])
+
+    def test_image_inside_a_sentence_stays_text(self):
+        self.assertEqual(markdown_blocks('ver ![x](/a.png) acá')[0][0], 'text')
+
+    def test_chart_block(self):
+        self.assertEqual(markdown_blocks('```chart\n{"values": [1]}\n```'),
+                         [('chart', '{"values": [1]}')])
+
+    def test_chart_still_arriving(self):
+        self.assertEqual(markdown_blocks('Te muestro:\n```chart\n{"val'),
+                         [('text', 'Te muestro:'), ('chart-pending', '')])
+
+    def test_other_languages_are_code(self):
+        self.assertEqual(markdown_blocks('```python\nx = 1\n```'), [('code', 'x = 1')])

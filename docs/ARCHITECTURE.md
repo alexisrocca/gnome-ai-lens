@@ -29,7 +29,7 @@ claude/        Claude Code: argumentos, protocolo, proceso y prompts (sin GTK)
   │
 config.py      rutas y config.json
 
-rendering/     Markdown y LaTeX → markup o PNG (utilizado por los widgets)
+rendering/     Markdown, LaTeX y gráficos → markup o PNG (utilizado por los widgets)
 desktop/       capturas, atajos e imágenes (utilizado por app, controller y ui)
 app.py         Adw.Application: línea de comandos y acciones; ensambla el conjunto
 ```
@@ -42,7 +42,7 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `claude/protocol.py` | Funciones puras para construir los mensajes stream-json e interpretar los resultados. |
 | `claude/session.py` | Ciclo de vida del proceso: inicio, lectura en hilos dedicados, entrega de eventos en el hilo de GTK, `--resume` y cierre por inactividad. |
 | `claude/prompts.py` | Prompt de sistema, acciones rápidas, etiquetas de captura y transcripción. |
-| `claude/tools.py` | Descripción y recorte del uso de herramientas. |
+| `claude/tools.py` | Descripción, nombre legible, ícono y recorte del uso de herramientas. |
 | `claude/usage.py` | Interpretación del uso de contexto (`get_context_usage`), los límites del plan (`rate_limit_event`) y el esfuerzo vigente (`get_settings`). |
 | `codex/command.py` | Ubicación del ejecutable `codex` y argumentos (`app-server`). |
 | `codex/protocol.py` | Funciones puras: mensajes JSON-RPC de Codex y su traducción a eventos de Claude Code (respuestas, herramientas, permisos, contexto y límites). |
@@ -50,7 +50,8 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `conversation/providers.py` | Los asistentes disponibles (Claude y ChatGPT): nombre, programa, sesión, niveles de esfuerzo y textos. |
 | `conversation/history.py` | `Conversation` y `History`: un JSON y una carpeta de capturas por conversación, títulos y transcripción. |
 | `conversation/controller.py` | `ConversationController`: construye los mensajes, interpreta cada evento, guarda el historial e indica a la vista qué mostrar mediante `ConversationView`. |
-| `rendering/markdown.py` | Conversión de Markdown en bloques (texto, código, fórmula) y markup de Pango. |
+| `rendering/markdown.py` | Conversión de Markdown en bloques (texto, código, fórmula, gráfico, imagen) y markup de Pango. |
+| `rendering/chart.py` | Lectura y validación de los bloques ` ```chart ` (JSON), su tabla de datos y su dibujo en PNG con matplotlib (opcional), con la paleta categórica para modo claro y oscuro. |
 | `rendering/latex_image.py` | Conversión de una fórmula en PNG transparente mediante mathtext (matplotlib es opcional). |
 | `rendering/latex_markup.py` | Conversión de una fórmula en markup de Pango con Unicode (fórmulas en línea y alternativa). |
 | `desktop/capture.py` | Solicitud de capturas a la extensión por D-Bus (zona, ventana abierta o pantalla completa) o, en su defecto, al portal. |
@@ -61,7 +62,7 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `ui/window_picker.py` | Lista de ventanas abiertas para adjuntar una como contexto. |
 | `ui/status_bar.py` | Barra inferior: selectores de asistente y de esfuerzo, anillo de contexto y detalle de los límites de uso. |
 | `ui/formatting.py` | Textos de presentación sin GTK (fechas, tokens, porcentajes, niveles de esfuerzo). |
-| `ui/widgets/` | Un widget por archivo: mensajes, fórmulas, herramientas, permisos y adjuntos. |
+| `ui/widgets/` | Un widget por archivo: mensajes y avisos, fórmulas, gráficos e imágenes (`media.py`), pasos agrupados (`steps.py`), permisos y adjuntos. |
 
 La extensión sigue el mismo criterio: `capture.js` (selección y captura de la zona),
 `windows.js` (lista de ventanas abiertas y captura de una ventana o de la pantalla),

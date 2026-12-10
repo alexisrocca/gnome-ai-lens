@@ -1,5 +1,27 @@
 # Registro de cambios
 
+## Sin publicar
+
+- **Gráficos** en las respuestas: el asistente describe los datos en un bloque
+  ` ```chart ` (JSON) y la ventana los dibuja con los colores del tema, sin ejecutar
+  código ni pedir permisos. Barras, líneas, áreas, dispersión y torta; cada gráfico se
+  puede ver como tabla, copiar o guardar como PNG.
+- **Imágenes** en las respuestas (`![descripción](ruta)`): los archivos locales se
+  muestran de inmediato; las de internet, solo tras un clic, para evitar fugas de datos.
+- **Pasos** más claros: cada herramienta se muestra con un nombre legible («Ejecutar un
+  comando») y su ícono; los pasos consecutivos se agrupan en una línea que indica el paso
+  en curso y se despliega en la lista completa, con el detalle y el resultado de cada uno.
+- Mensajes: la respuesta en curso se actualiza solo en el bloque que cambia (las fórmulas
+  y el código ya mostrados no se vuelven a dibujar); copiar y editar aparecen al pasar el
+  puntero; las notas y los errores se muestran como avisos con ícono; el indicador de
+  actividad muestra el tiempo transcurrido.
+- Envío: el botón se desactiva cuando no hay nada que enviar, el campo se resalta al
+  tener el foco, Ctrl+V adjunta imágenes del portapapeles y ↑ recupera el último mensaje.
+- Ventana: tamaño mínimo de 360 × 420 px en el que todo entra; recuerda su tamaño; el
+  campo de texto, la barra inferior y los mensajes quedan alineados en ventanas anchas;
+  en ventanas angostas la barra inferior se compacta y en ventanas bajas el campo crece
+  menos.
+
 ## 0.6.0
 
 - Integración con **ChatGPT** mediante Codex CLI (`codex app-server`), con la cuenta de

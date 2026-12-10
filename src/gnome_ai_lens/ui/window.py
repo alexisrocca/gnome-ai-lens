@@ -4,29 +4,35 @@ The conversation logic (messages, Claude Code events, history) lives in
 conversation.ConversationController; this class implements ConversationView.
 """
 
-from gi.repository import Adw, Gdk, Gio, GObject, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from ..config import save_config
 from ..conversation import Conversation, ConversationController, History
 from .chat_view import ChatView, widget_for_item
-from .composer import Composer
+from .composer import Composer, clean_pasted
 from .history_panel import HistoryPanel
 from .status_bar import StatusBar
-from .widgets import AssistantMessage, PermissionCard, ToolRow
+from .widgets import AssistantMessage, PermissionCard, StepRow
 from .window_picker import WindowPicker
 
 APP_TITLE = 'GNOME AI Lens'
+MIN_WIDTH, MIN_HEIGHT = 360, 420
+CONTENT_WIDTH = 760   # the chat column, the composer and the status bar line up
+COMPACT_WIDTH = 480   # below this, the status bar shortens its labels
+SHORT_HEIGHT = 560    # below this, the composer grows less
 
 
 class LensWindow(Adw.ApplicationWindow):
     def __init__(self, app, config: dict, config_path, history: History):
-        super().__init__(application=app, title=APP_TITLE, default_width=500,
-                         default_height=720, hide_on_close=True)
+        super().__init__(application=app, title=APP_TITLE, hide_on_close=True,
+                         default_width=max(config.get('window_width') or 500, MIN_WIDTH),
+                         default_height=max(config.get('window_height') or 720, MIN_HEIGHT),
+                         width_request=MIN_WIDTH, height_request=MIN_HEIGHT)
         self.config = config
         self.config_path = config_path
         self.history = history
         self._reply: AssistantMessage | None = None  # reply currently arriving
-        self._tools: dict[str, ToolRow] = {}
+        self._tools: dict[str, StepRow] = {}
         self._cards: dict[str, PermissionCard] = {}
 
         self.chat = ChatView()
@@ -36,6 +42,7 @@ class LensWindow(Adw.ApplicationWindow):
         self.composer = Composer(self.window_picker)
         self.composer.connect('submit', lambda c, prompt: self.send(prompt))
         self.composer.connect('stop', lambda c: self.controller.interrupt())
+        self.composer.last_message = self._last_message
         self.status_bar = StatusBar()
         self.status_bar.connect('provider-changed', lambda b, provider: self.set_provider(provider))
         self.status_bar.connect('effort-changed', lambda b, effort: self.set_effort(effort or None))
@@ -46,6 +53,8 @@ class LensWindow(Adw.ApplicationWindow):
         self.history_panel.set_conversations(history.load_all())
         self._build()
         self.controller = ConversationController(config, history, self)
+        self.connect('notify::visible', lambda w, _p: w.get_visible() or w.remember_size())
+        clean_pasted()
 
     def _build(self):
         header = Adw.HeaderBar()
@@ -66,11 +75,28 @@ class LensWindow(Adw.ApplicationWindow):
 
         view = Adw.ToolbarView(content=self.chat)
         view.add_top_bar(header)
-        view.add_bottom_bar(self.composer)
-        view.add_bottom_bar(self.status_bar)
+        bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        bottom.append(self.composer)
+        bottom.append(self.status_bar)
+        view.add_bottom_bar(Adw.Clamp(maximum_size=CONTENT_WIDTH, child=bottom))
+
+        # The chat side adapts to its own size (with the history open it is narrower
+        # than the window): compact status bar, shorter composer.
+        content = Adw.BreakpointBin(child=view, width_request=MIN_WIDTH - 40,
+                                    height_request=MIN_HEIGHT - 60)
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f'max-width: {COMPACT_WIDTH}sp'))
+        narrow.add_setter(self.status_bar, 'compact', True)
+        short = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f'max-height: {SHORT_HEIGHT}sp'))
+        short.add_setter(self.composer.input_scroller, 'max-content-height', Composer.MAX_HEIGHT_SHORT)
+        both = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(
+            f'max-width: {COMPACT_WIDTH}sp and max-height: {SHORT_HEIGHT}sp'))
+        both.add_setter(self.status_bar, 'compact', True)
+        both.add_setter(self.composer.input_scroller, 'max-content-height', Composer.MAX_HEIGHT_SHORT)
+        for breakpoint in (narrow, short, both):  # the last one that matches applies
+            content.add_breakpoint(breakpoint)
 
         # In narrow windows the history overlays the chat.
-        self._split = Adw.OverlaySplitView(sidebar=self.history_panel, content=view,
+        self._split = Adw.OverlaySplitView(sidebar=self.history_panel, content=content,
                                            min_sidebar_width=220, max_sidebar_width=300)
         self._split.bind_property('show-sidebar', sidebar_button, 'active',
                                   GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
@@ -85,6 +111,9 @@ class LensWindow(Adw.ApplicationWindow):
         drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
         drop.connect('drop', self._on_drop)
         self.add_controller(drop)
+        edit = Gio.SimpleAction.new('edit-message', GLib.VariantType.new('s'))
+        edit.connect('activate', lambda a, text: self.composer.set_text(text.get_string()))
+        self.add_action(edit)
         shortcuts = Gtk.ShortcutController()
         shortcuts.add_shortcut(Gtk.Shortcut.new(
             Gtk.ShortcutTrigger.parse_string('Escape'),
@@ -103,6 +132,23 @@ class LensWindow(Adw.ApplicationWindow):
 
     def focus_input(self):
         self.composer.focus()
+
+    def remember_size(self):
+        """Store the window size for the next start (not while maximized)."""
+        if self.is_maximized() or self.is_fullscreen():
+            return
+        width, height = self.get_default_size()
+        if (width, height) == (self.config.get('window_width'), self.config.get('window_height')):
+            return
+        self.config.update(window_width=width, window_height=height)
+        save_config(self.config, self.config_path)
+
+    def _last_message(self):
+        """The last text the user sent in this conversation (for ↑ in the composer)."""
+        for item in reversed(self.conversation.items):
+            if item.get('kind') == 'user' and item.get('text'):
+                return item['text']
+        return None
 
     def add_attachment(self, path, source=''):
         self.composer.add_attachment(path, source)
@@ -199,7 +245,7 @@ class LensWindow(Adw.ApplicationWindow):
             self._reply = None
 
     def add_tool(self, tool_id, name, tool_input):
-        self._tools[tool_id] = row = ToolRow(name, tool_input)
+        self._tools[tool_id] = row = StepRow(name, tool_input)
         self.chat.add(row)
 
     def finish_tool(self, tool_id, output, error):

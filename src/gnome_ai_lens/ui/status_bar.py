@@ -3,7 +3,7 @@
 import math
 import time
 
-from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from ..conversation.providers import DEFAULT, PROVIDERS
 from .formatting import effort_label, percent, resets, tokens, window_title
@@ -104,12 +104,13 @@ class Meter(Gtk.Box):
 
 class StatusBar(Gtk.Box):
     """Signals: provider-changed(id) and effort-changed(level), with '' for the model's
-    default."""
+    default. compact: shorter labels, for narrow windows."""
 
     __gsignals__ = {
         'provider-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         'effort-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
+    compact = GObject.Property(type=bool, default=False)
 
     def __init__(self):
         super().__init__(spacing=6, margin_start=14, margin_end=14, margin_bottom=6,
@@ -118,6 +119,8 @@ class StatusBar(Gtk.Box):
         self._limits = []
         self._limits_time = None
         self._provider = DEFAULT
+        self._effort_text = effort_label(None)
+        self.connect('notify::compact', lambda *_a: self._show_effort() or self._refresh())
 
         self._provider_action = Gio.SimpleAction.new_stateful(
             'provider', GLib.VariantType.new('s'), GLib.Variant('s', DEFAULT.id))
@@ -141,7 +144,8 @@ class StatusBar(Gtk.Box):
             tooltip_text='Con quién hablar. Cada conversación sigue con el asistente '
                          'con el que empezó; elegir otro empieza una conversación nueva.')
 
-        self._effort_label = Gtk.Label()
+        # Can shorten itself, so the bar never sets a minimum width for the window.
+        self._effort_label = Gtk.Label(ellipsize=Pango.EllipsizeMode.END, width_chars=4)
         self._effort_button = Gtk.MenuButton(
             child=self._effort_label, always_show_arrow=True,
             css_classes=['flat', 'status-button'])
@@ -198,7 +202,8 @@ class StatusBar(Gtk.Box):
         """configured: the user's choice (None: the model's default); effective: the
         level in effect, if known."""
         self._effort_action.set_state(GLib.Variant('s', configured or ''))
-        self._effort_label.set_label(f'Esfuerzo: {effort_label(effective or configured)}')
+        self._effort_text = effort_label(effective or configured)
+        self._show_effort()
 
     def set_context(self, usage):
         self._context = usage
@@ -210,6 +215,13 @@ class StatusBar(Gtk.Box):
         self._refresh()
 
     # --- internals
+
+    def _show_effort(self):
+        text = self._effort_text
+        if self.compact:
+            self._effort_label.set_label('Predet.' if text == effort_label(None) else text)
+        else:
+            self._effort_label.set_label(f'Esfuerzo: {text}')
 
     def _on_provider(self, action, value):
         if value.get_string() != action.get_state().get_string():
@@ -225,7 +237,8 @@ class StatusBar(Gtk.Box):
         usage = self._context
         fraction = usage.fraction if usage else None
         self._ring.set_fraction(fraction)
-        self._context_label.set_label(f'Contexto {percent(fraction)}' if usage else 'Contexto —')
+        value = percent(fraction) if usage else '—'
+        self._context_label.set_label(value if self.compact else f'Contexto {value}')
         if usage:
             self._context_meter.update(
                 'Contexto', f'{tokens(usage.used)} / {tokens(usage.limit)}', fraction,
@@ -256,7 +269,8 @@ class StatusBar(Gtk.Box):
         self._limit_label.set_visible(main is not None)
         if main:
             short = '5 h' if main.window == 'five_hour' else window_title(main.window)
-            self._limit_label.set_label(f'· {short}: {percent(main.utilization)}')
+            separator = ' ' if self.compact else ': '
+            self._limit_label.set_label(f'· {short}{separator}{percent(main.utilization)}')
             for name in ('warning', 'critical'):
                 self._limit_label.remove_css_class(f'usage-{name}')
             if level(main.utilization) != 'normal':

@@ -23,6 +23,8 @@ _LINK = re.compile(r'\[([^\]\n]+)\]\(([^)\s]+)\)')
 _HEADING = re.compile(r'^(#{1,6})\s+(.*)$')
 _BULLET = re.compile(r'^(\s*)[-*+]\s+(.*)$')
 _RULE = re.compile(r'\s*([-*_])\1{2,}\s*')
+# An image alone on its line: ![description](source "optional title")
+_IMAGE = re.compile(r'^\s*!\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)\s*$')
 _TABLE = re.compile(r'((?:^\|.*\|\s*$\n?)+)', re.M)
 _MATH_ENV = re.compile(r'\\begin\{(equation|align|aligned|gather|gathered|multline|split|'
                        r'cases|eqnarray|[pbBvV]?matrix)\*?\}')
@@ -83,13 +85,16 @@ def _math_opener(stripped):
 
 
 def markdown_blocks(text):
-    """[(kind, content)] with kind 'text', 'code' or 'math'.
+    """[(kind, content)] with kind 'text', 'code', 'math', 'chart', 'chart-pending' or
+    'image' (content: (description, source)).
 
-    ``` blocks and tables are returned as code. An unclosed ``` block or formula
-    (the reply is still arriving) is shown as code.
+    ``` blocks and tables are returned as code, and ```chart blocks as charts (their
+    JSON). An unclosed ``` block or formula (the reply is still arriving) is shown as
+    code, and an unclosed chart as 'chart-pending'.
     """
     blocks, prose, body, raw = [], [], [], []
     mode = close = None  # mode: 'code' | 'math'
+    language = ''
     keep_close = False
 
     def flush_prose():
@@ -112,7 +117,7 @@ def markdown_blocks(text):
         stripped = line.strip()
         if mode == 'code':
             if stripped.startswith('```'):
-                blocks.append(('code', '\n'.join(body)))
+                blocks.append(('chart' if language == 'chart' else 'code', '\n'.join(body)))
                 body.clear()
                 mode = None
             else:
@@ -131,6 +136,12 @@ def markdown_blocks(text):
         if stripped.startswith('```'):
             flush_prose()
             mode = 'code'
+            language = stripped[3:].strip().lower()
+            continue
+        image = _IMAGE.match(line)
+        if image:
+            flush_prose()
+            blocks.append(('image', (image.group(1).strip(), image.group(2))))
             continue
         opener = _math_opener(stripped)
         if opener is None:
@@ -148,7 +159,7 @@ def markdown_blocks(text):
             raw.append(line)
             body.append(content)
     if mode == 'code':
-        blocks.append(('code', '\n'.join(body)))
+        blocks.append(('chart-pending', '') if language == 'chart' else ('code', '\n'.join(body)))
     elif mode == 'math':
         blocks.append(('code', '\n'.join(raw)))
     flush_prose()

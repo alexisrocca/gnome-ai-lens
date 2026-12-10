@@ -29,7 +29,16 @@ API: utiliza el plan contratado de Claude o de ChatGPT.
 
 El ícono del panel ofrece las mismas acciones y la opción de iniciar una conversación nueva.
 
-- Es posible adjuntar varias capturas antes de enviar, o arrastrar imágenes a la ventana.
+- Es posible adjuntar varias capturas antes de enviar, arrastrar imágenes a la ventana o
+  pegarlas con Ctrl+V (por ejemplo, una imagen copiada en el navegador).
+- Enter envía y Mayús+Enter agrega una línea. Con el campo vacío, ↑ recupera el último
+  mensaje enviado; el botón *Editar* de cada mensaje lo copia al campo para corregirlo.
+- Los **pasos** del asistente (leer un archivo, ejecutar un comando, buscar en la web) se
+  muestran con su nombre y el dato principal. Los pasos consecutivos se agrupan en una
+  sola línea («3 pasos») que indica el paso en curso; al pulsarla se despliega la lista,
+  y cada paso muestra el detalle completo y su resultado.
+- La ventana recuerda su tamaño. En ventanas angostas la barra inferior se compacta y el
+  historial se superpone al chat; en ventanas bajas el campo de texto crece menos.
 - El botón de ventanas, junto al campo de texto, adjunta como contexto cualquier ventana
   abierta (aunque esté tapada por otras) o **toda la pantalla** tal como se ve, sin el
   chat. Las ventanas se listan de la más reciente a la más antigua, con su aplicación y
@@ -65,6 +74,27 @@ con la tipografía de LaTeX y el color del tema cuando `python-matplotlib` está
 (se utiliza su motor mathtext; no se requiere una instalación de TeX). Las fórmulas dentro
 del texto (`$…$`, `\(…\)`) se muestran como texto con subíndices y símbolos:
 *x*<sub>f</sub>, Δ*t*, √2. Cada fórmula incluye un botón para copiar su código LaTeX.
+
+## Gráficos e imágenes
+
+El asistente puede mostrar **gráficos** sin ejecutar código ni crear archivos: describe
+los datos en un bloque ` ```chart ` con JSON y la ventana los dibuja con los colores del
+tema (requiere `python-matplotlib`; sin él se muestran los datos como tabla). Se admiten
+barras (verticales u horizontales), líneas, áreas, dispersión y torta:
+
+```json
+{"type": "bar", "title": "Ventas por mes", "x": ["ene", "feb", "mar"],
+ "series": [{"name": "2025", "values": [3, 5, 4]}], "ylabel": "millones"}
+```
+
+Cada gráfico permite ver sus datos como tabla, copiarlos y guardarlo como PNG. La paleta
+sigue un orden fijo apto para daltonismo, con tonos propios para el modo oscuro.
+
+Las **imágenes** que el asistente incluye en una línea propia (`![descripción](ruta)`) se
+muestran en el chat; un clic las abre con el visor predeterminado. Los archivos locales
+se cargan de inmediato. Las imágenes de internet se cargan solo al pulsar *Cargar
+imagen*: cargar automáticamente una dirección escrita por el asistente podría enviar
+datos a terceros si una captura contuviera instrucciones maliciosas.
 
 ## ChatGPT
 
@@ -147,7 +177,7 @@ src/gnome_ai_lens/
   claude/         Claude Code: comando, protocolo stream-json, proceso y prompts
   codex/          ChatGPT mediante `codex app-server`: protocolo JSON-RPC y sesión
   conversation/   historial en disco y controlador de la conversación
-  rendering/      Markdown y LaTeX
+  rendering/      Markdown, LaTeX y gráficos
   desktop/        capturas, atajos e imágenes
   ui/             ventana y widgets (GTK 4 + libadwaita)
 extension/        extensión de GNOME Shell: capture.js, windows.js, launcher.js, indicator.js

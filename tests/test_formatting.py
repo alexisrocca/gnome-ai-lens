@@ -4,7 +4,7 @@ import datetime
 import time
 import unittest
 
-from gnome_ai_lens.ui.formatting import effort_label, percent, resets, tokens, window_title
+from gnome_ai_lens.ui.formatting import duration, effort_label, percent, resets, tokens, window_title
 
 
 def at(day, hour, minute=0):
@@ -12,6 +12,11 @@ def at(day, hour, minute=0):
 
 
 class FormattingTest(unittest.TestCase):
+    def test_duration(self):
+        self.assertEqual(duration(8.7), '8\u00a0s')
+        self.assertEqual(duration(65), '1\u00a0min 05\u00a0s')
+        self.assertEqual(duration(725), '12\u00a0min')
+
     def test_tokens(self):
         self.assertEqual(tokens(850), '850')
         self.assertEqual(tokens(37317), '37 k')

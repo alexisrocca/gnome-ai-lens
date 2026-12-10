@@ -1,11 +1,13 @@
 """Chat widgets, one per file by what they display."""
 
 from .attachment import Attachment
-from .common import code_block, markup_label, thumbnail
+from .common import code_block, markup_label, set_markup, thumbnail
 from .formula import MathBlock
-from .messages import AssistantMessage, UserMessage
+from .media import ChartBlock, ImageBlock
+from .messages import AssistantMessage, ChatNotice, UserMessage
 from .permission import PermissionCard
-from .tool_row import ToolRow
+from .steps import StepGroup, StepRow
 
-__all__ = ['AssistantMessage', 'Attachment', 'MathBlock', 'PermissionCard', 'ToolRow',
-           'UserMessage', 'code_block', 'markup_label', 'thumbnail']
+__all__ = ['AssistantMessage', 'Attachment', 'ChartBlock', 'ChatNotice', 'ImageBlock', 'MathBlock',
+           'PermissionCard', 'StepGroup', 'StepRow', 'UserMessage', 'code_block', 'markup_label',
+           'set_markup', 'thumbnail']

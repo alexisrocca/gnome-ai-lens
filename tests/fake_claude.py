@@ -8,6 +8,7 @@ network and no cost:
   starts with SAY: (to test how replies are displayed).
 - If the text contains PERMISSION, it asks permission for a Bash command and
   replies according to the decision.
+- STEPS runs three tools in a row (Read, Grep and a failing Bash) and then replies.
 - With --resume <MISSING_SESSION> it fails like the real one: "No conversation found".
 - Answers get_context_usage (more tokens with each message), get_settings and
   apply_flag_settings (effortLevel; the default is "high", or --effort), and sends
@@ -147,6 +148,19 @@ for line in sys.stdin:
                  {'type': 'tool_result', 'tool_use_id': 'toolu_1', 'is_error': not allowed,
                   'content': 'hecho' if allowed else 'The user denied this permission.'}]}})
         reply = 'allowed' if allowed else 'denied'
+    elif text == 'STEPS':
+        steps = [('Read', {'file_path': '/etc/hostname'}, 'host', False),
+                 ('Grep', {'pattern': 'TODO', 'path': '/tmp'}, 'a.py:1: TODO', False),
+                 ('Bash', {'command': 'false'}, 'Exit code 1', True)]
+        for number, (name, tool_input, output, failed) in enumerate(steps):
+            out({'type': 'assistant', 'session_id': session, 'parent_tool_use_id': None,
+                 'message': {'role': 'assistant', 'content': [
+                     {'type': 'tool_use', 'id': f'toolu_s{number}', 'name': name, 'input': tool_input}]}})
+            out({'type': 'user', 'session_id': session, 'parent_tool_use_id': None,
+                 'message': {'role': 'user', 'content': [
+                     {'type': 'tool_result', 'tool_use_id': f'toolu_s{number}', 'is_error': failed,
+                      'content': output}]}})
+        reply = 'three steps'
     elif text == 'HISTORY':
         reply = 'history: ' + ' | '.join(history())
     elif text.startswith('SAY:'):

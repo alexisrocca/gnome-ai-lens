@@ -14,16 +14,21 @@ def open_file(widget, path):
     Gtk.FileLauncher.new(Gio.File.new_for_path(str(path))).launch(widget.get_root(), None, None)
 
 
-def markup_label(markup, css=None):
-    """Selectable label with Pango markup; invalid markup is shown as plain text."""
-    label = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
-                      selectable=True, focusable=False)
+def set_markup(label, markup):
+    """Set Pango markup on a label; invalid markup is shown as plain text."""
     try:
         # Pango does not know <a>: Gtk.Label handles it.
         Pango.parse_markup(re.sub(r'</?a\b[^>]*>', '', markup), -1, '\u0000')
         label.set_markup(markup)
     except GLib.Error:
         label.set_text(markup)
+
+
+def markup_label(markup, css=None):
+    """Selectable label with Pango markup; invalid markup is shown as plain text."""
+    label = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                      selectable=True, focusable=False)
+    set_markup(label, markup)
     if css:
         label.add_css_class(css)
     return label

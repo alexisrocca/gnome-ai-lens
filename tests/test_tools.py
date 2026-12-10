@@ -1,6 +1,13 @@
 import unittest
 
-from gnome_ai_lens.claude.tools import clip, tool_detail, tool_result_text
+from gnome_ai_lens.claude.tools import (
+    DEFAULT_ICON,
+    clip,
+    tool_detail,
+    tool_icon,
+    tool_result_text,
+    tool_title,
+)
 
 
 class ToolDetailTest(unittest.TestCase):
@@ -41,3 +48,16 @@ class ClipTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ToolTitleTest(unittest.TestCase):
+    def test_known_tools_read_as_actions(self):
+        self.assertEqual(tool_title('Bash'), 'Ejecutar un comando')
+        self.assertEqual(tool_icon('Bash'), 'utilities-terminal-symbolic')
+
+    def test_mcp_tools_name_their_server(self):
+        self.assertEqual(tool_title('mcp__github__create_issue'), 'create_issue (github)')
+
+    def test_unknown_tools_keep_their_name(self):
+        self.assertEqual(tool_title('Frobnicate'), 'Frobnicate')
+        self.assertEqual(tool_icon('Frobnicate'), DEFAULT_ICON)

@@ -153,6 +153,7 @@ class LensApp(Adw.Application):
             capture_screen(bus, done)
 
     def quit_all(self):
+        self.window.remember_size()
         self.window.controller.shutdown()
         self.quit()
 

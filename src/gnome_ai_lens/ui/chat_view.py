@@ -1,9 +1,14 @@
 """The conversation on screen: a scrolling message list that follows the end."""
 
+import time
+
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from ..desktop.shortcuts import extension_settings
-from .widgets import AssistantMessage, PermissionCard, ToolRow, UserMessage, markup_label
+from .formatting import duration
+from .widgets import AssistantMessage, ChatNotice, PermissionCard, StepGroup, StepRow, UserMessage
+
+ELAPSED_AFTER = 3  # seconds before the indicator shows how long it has been waiting
 
 
 def widget_for_item(item, media_dir):
@@ -18,7 +23,7 @@ def widget_for_item(item, media_dir):
         message.finish()
         return message
     if kind == 'tool':
-        row = ToolRow(item['name'], item.get('input') or {})
+        row = StepRow(item['name'], item.get('input') or {})
         if 'output' in item:
             row.done(item['output'], item.get('error'))
         else:
@@ -28,9 +33,7 @@ def widget_for_item(item, media_dir):
         card = PermissionCard(item['request'])
         card.close(item.get('verdict') or 'Sin respuesta')
         return card
-    if kind == 'error':
-        return markup_label(f"<b>Error:</b> {GLib.markup_escape_text(item['text'])}", 'error')
-    return Gtk.Label(label=item.get('text', ''), xalign=0, wrap=True, css_classes=['dim-label'])
+    return ChatNotice(item.get('text', ''), error=kind == 'error')
 
 
 def shortcut_label(settings, key):
@@ -42,21 +45,27 @@ def shortcut_label(settings, key):
 
 class ChatView(Gtk.Stack):
     """Messages in a scroller that follows the end, the empty state, an indicator of
-    what Claude is doing and a button to jump back to the end after scrolling up."""
+    what the agent is doing (and for how long) and a button to jump back to the end
+    after scrolling up. Consecutive steps are grouped in a StepGroup."""
 
     def __init__(self):
         super().__init__(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self._stick = True
-        self._messages = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self._status_text = None
+        self._status_since = 0.0
+        self._ticker = 0
+        self._messages = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                                 css_classes=['messages'])
         self._status = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=['dim-label'])
         self._thinking = Gtk.Box(spacing=8, visible=False, css_classes=['thinking'])
         self._thinking.append(Adw.Spinner())
         self._thinking.append(self._status)
-        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=12,
-                         margin_bottom=12, margin_start=14, margin_end=14)
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=12,
+                         margin_bottom=16, margin_start=16, margin_end=16)
         column.append(self._messages)
         column.append(self._thinking)
-        clamp = Adw.Clamp(maximum_size=760, child=column, valign=Gtk.Align.END)
+        clamp = Adw.Clamp(maximum_size=760, tightening_threshold=560, child=column,
+                          valign=Gtk.Align.END)
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
                                       vexpand=True, child=clamp)
         self._adj = adj = scroller.get_vadjustment()
@@ -89,7 +98,15 @@ class ChatView(Gtk.Stack):
                                     'mandarla entera. También podés escribir directamente.')
 
     def add(self, widget):
-        self._messages.append(widget)
+        """Add to the end; a step joins the previous ones if they are just before it."""
+        if isinstance(widget, StepRow):
+            group = self._messages.get_last_child()
+            if not isinstance(group, StepGroup):
+                group = StepGroup()
+                self._messages.append(group)
+            group.add(widget)
+        else:
+            self._messages.append(widget)
         self.set_visible_child_name('chat')
 
     def clear(self):
@@ -114,9 +131,29 @@ class ChatView(Gtk.Stack):
             child = child.get_next_sibling()
 
     def set_status(self, text):
-        """Show at the end of the chat what Claude is doing (None: nothing)."""
+        """Show at the end of the chat what the agent is doing (None: nothing); after a
+        few seconds it also shows how long it has been at it."""
+        if text and not self._status_text:
+            self._status_since = time.monotonic()
+        self._status_text = text or None
         self._thinking.set_visible(bool(text))
-        self._status.set_label(text or '')
+        if text and not self._ticker:
+            self._ticker = GLib.timeout_add_seconds(1, self._tick)
+        elif not text and self._ticker:
+            GLib.source_remove(self._ticker)
+            self._ticker = 0
+        self._tick()
+
+    def _tick(self):
+        if not self._status_text:
+            self._status.set_label('')
+            return GLib.SOURCE_REMOVE
+        elapsed = time.monotonic() - self._status_since
+        label = self._status_text
+        if elapsed >= ELAPSED_AFTER:
+            label += f' · {duration(elapsed)}'
+        self._status.set_label(label)
+        return GLib.SOURCE_CONTINUE
 
     def follow(self):
         """Follow the end of the conversation again."""
