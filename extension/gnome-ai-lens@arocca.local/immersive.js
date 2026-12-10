@@ -8,32 +8,23 @@
 // manager's opening effect, which grows windows from the bottom, is replaced by a
 // slide in from beyond the edge, drawn by the compositor; the app pops its bubbles in
 // over it. Its closing effect is turned into the same slide, back out (as ddterm
-// does: the effect is GNOME Shell's own, retargeted, so it ends as it would). What is
-// behind it is blurred, more and more towards the chat, as Blur my Shell blurs windows:
-// actors with a background blur under the window's own surface. GNOME Shell redraws
-// only what changed, and a background blur redrawn in part shows the edges of that
-// part: whenever something under it or in the view changes, it is redrawn whole. It
-// is not a window to move: if it is moved anyway, it goes back.
+// does: the effect is GNOME Shell's own, retargeted, so it ends as it would). The blur
+// behind the chat is the app's own (CSS backdrop-filter, which GTK asks the compositor
+// for). It is not a window to move: if it is moved anyway, it goes back.
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
-import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const APP_ID = 'local.arocca.GnomeAILens';
 const IMMERSIVE_TITLE = 'GNOME AI Lens · Vista inmersiva';
-// Its width, from the (logical) width of the screen: [screen at least, window, chat].
-// The chat goes against the right edge; the app sets its width from the window's
-// (ui/immersive.py), the shade takes the rest. Small or scaled screens get a narrower
-// one, so that it does not cover most of them.
-const SIZES = [[1600, 1000, 560], [1200, 800, 480], [0, 620, 400]];
-// The blur: layers that start further and further right, each blurring what the
-// previous ones left, so that it grows towards the chat with no hard edge. Each one
-// starts this far left of the chat (a fraction of the shade), with this blur radius.
-const BLUR_LAYERS = [[0.86, 2], [0.72, 4], [0.58, 6], [0.44, 9], [0.3, 12], [0.16, 16], [0, 20]];
-const BLUR_NAME = 'gnome-ai-lens-blur';
+// Its width, from the (logical) width of the screen: [screen at least, window]. The
+// app sets the chat's width from the window's (ui/immersive.py: 560, 480 or 400) and
+// the shade takes the rest. Small or scaled screens get a narrower one, so that it
+// does not cover most of them.
+const SIZES = [[1600, 1000], [1200, 800], [0, 620]];
 const ENTER_TIME = 380;        // ms of the slide in
 const FADE_IN_TIME = 120;      // ms of the fade at its start
 const LEAVE_TIME = 180;        // ms of the slide out (shorter than the way in)
@@ -61,63 +52,6 @@ function dockedRect() {
 function dock(win) {
     const [x, y, width, height] = dockedRect();
     win.move_resize_frame(true, x, y, width, height);
-}
-
-/**
- * Blur what is behind the view (under its surface, so it moves along as it slides).
- *
- * @param {Meta.WindowActor} actor - The view's window actor.
- */
-function blurBehind(actor) {
-    if (actor.get_children().some(child => child.name === BLUR_NAME))
-        return;
-    const blur = new Clutter.Actor({name: BLUR_NAME});
-    for (const [_offset, radius] of BLUR_LAYERS) {
-        const layer = new Clutter.Actor();
-        layer.add_effect(new Shell.BlurEffect({
-            mode: Shell.BlurMode.BACKGROUND,
-            radius,
-            brightness: 1.0,
-        }));
-        blur.add_child(layer);
-    }
-    actor.insert_child_at_index(blur, 0);
-    const place = () => {
-        const win = actor.meta_window;
-        const frame = win.get_frame_rect();
-        const buffer = win.get_buffer_rect();
-        const content = SIZES.find(([, view]) => frame.width >= view)?.[2] ?? SIZES.at(-1)[2];
-        blur.set_position(frame.x - buffer.x, frame.y - buffer.y);
-        blur.set_size(frame.width, frame.height);
-        blur.get_children().forEach((layer, index) => {
-            const shade = frame.width - content;
-            const x = Math.round(shade * (1 - BLUR_LAYERS[index][0]));
-            layer.set_position(x, 0);
-            layer.set_size(frame.width - x, frame.height);
-        });
-    };
-    actor.meta_window.connectObject('size-changed', place, blur);
-    place();
-
-    // Redrawn whole when a window that overlaps it (the view itself included) changes.
-    const redrawWith = other => other.connectObject('damaged', () => {
-        const [overlaps] = other.get_transformed_extents().intersection(blur.get_transformed_extents());
-        if (overlaps)
-            blur.queue_redraw();
-    }, blur);
-    global.get_window_actors().forEach(redrawWith);
-    global.window_group.connectObject('child-added', (_group, child) => {
-        if (child instanceof Meta.WindowActor)
-            redrawWith(child);
-    }, blur);
-
-    // Not in the overview, where the window is shown scaled down (nor does Blur my
-    // Shell blur it there).
-    blur.visible = !Main.overview.visible;
-    Main.overview.connectObject(
-        'showing', () => blur.hide(),
-        'hidden', () => blur.show(),
-        blur);
 }
 
 /**
@@ -270,10 +204,8 @@ export function placeImmersive() {
         followed.set(win, handlers);
     });
     const mapped = global.window_manager.connect('map', (_wm, actor) => {
-        if (isImmersive(actor.meta_window)) {
-            blurBehind(actor);
+        if (isImmersive(actor.meta_window))
             slideIn(actor);
-        }
     });
     // After GNOME Shell's own handler, which has started the closing effect.
     const leaving = new Set();  // actors on their way out

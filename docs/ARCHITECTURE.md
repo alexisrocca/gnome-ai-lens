@@ -91,18 +91,13 @@ enfoque utiliza la extensión ddterm.
 El ancho de la ventana lo fija `immersive.js` según el ancho lógico del área de trabajo
 (1000, 800 o 620 px); la aplicación deriva de ese ancho, mediante puntos de quiebre de
 libadwaita, el del chat (560, 480 o 400 px), que un `Adw.Clamp` mantiene exacto aunque
-el contenido sea más ancho. El desenfoque de lo que queda detrás sigue el enfoque de la
-extensión Blur my Shell: actores con `Shell.BlurEffect` en modo `BACKGROUND`, insertados
-como primeros hijos del actor de la ventana, de modo que se desplazan con ella. Son
-varias capas que comienzan cada vez más a la derecha, por lo que el desenfoque crece
-hacia el chat sin un borde marcado.
-
-GNOME Shell redibuja solo las zonas que cambian, y un desenfoque de fondo redibujado en
-parte muestra los bordes de esa zona como parches rectangulares. Por eso, cuando cambia
-una ventana que se superpone con la vista (incluida la propia vista, por ejemplo al pasar
-el puntero sobre un botón), `immersive.js` redibuja el desenfoque completo; Blur my Shell
-aplica la misma idea. En la vista general de actividades, donde la ventana se muestra
-reducida, el desenfoque se oculta.
+el contenido sea más ancho. El desenfoque de lo que queda detrás del chat es nativo: la regla CSS `backdrop-filter`
+del panel sobre el que se apoya el chat hace que GTK (4.24 o posterior) solicite al
+compositor, mediante el protocolo de Wayland `ext-background-effect-v1`, que desenfoque esa
+zona. GNOME Shell lo admite desde la versión 51 y determina la intensidad. Como el
+protocolo aplica un desenfoque uniforme a toda la zona, el chat se presenta como un panel
+esmerilado de borde definido, a la izquierda del cual el degradado se oscurece de forma
+gradual. Sin compatibilidad con el protocolo, el panel solo se oscurece.
 
 ## Recorrido de un mensaje
 

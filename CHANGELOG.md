@@ -3,8 +3,9 @@
 ## Sin publicar
 
 - **Vista inmersiva** (Super+Shift+C): el chat completo en el borde derecho de la
-  pantalla, sobre un degradado oscuro y suave que además desenfoca lo que queda detrás,
-  con cada parte de la conversación en un globo. Entra deslizándose desde fuera del
+  pantalla, en un panel esmerilado que desenfoca lo que queda detrás (desenfoque nativo de
+  Wayland, GNOME 51 o posterior) y precedido por un degradado oscuro y suave, con cada
+  parte de la conversación en un globo. Entra deslizándose desde fuera del
   borde derecho y sale de la misma forma; los globos aparecen uno tras otro, desde el
   último mensaje hacia arriba. El historial y los botones de historial y de nueva
   conversación están a la derecha. El chat tiene un ancho fijo según el ancho lógico de
