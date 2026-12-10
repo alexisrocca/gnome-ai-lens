@@ -14,4 +14,4 @@ gi.require_version('Adw', '1')
 gi.require_version('GdkPixbuf', '2.0')
 gi.require_version('Graphene', '1.0')
 
-__version__ = '0.7.0'
+__version__ = '0.8.0'

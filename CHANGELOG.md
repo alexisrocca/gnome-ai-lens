@@ -1,21 +1,21 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.8.0
 
 - **Vista inmersiva** (Super+Shift+C): el chat completo en el borde derecho de la
   pantalla, con cada parte de la conversación en un globo. En Preferencias → Apariencia se
   elige su estilo: un panel esmerilado que desenfoca lo que queda detrás (desenfoque
-  nativo de Wayland, GNOME 51 o posterior), o un degradado oscuro y suave, sin
-  desenfoque, más intenso debajo del chat para que el texto se lea sobre cualquier fondo. Entra deslizándose desde fuera del
-  borde derecho y sale de la misma forma; el degradado no se desliza, sino que aparece
-  con un fundido en su lugar; los globos aparecen uno tras otro, desde el
-  último mensaje hacia arriba. El historial y los botones de historial y de nueva
-  conversación están a la derecha. El chat tiene un ancho fijo según el ancho lógico de
-  la pantalla: 560 px desde 1600 px, 480 px desde 1200 px y 400 px en pantallas más
-  chicas o con escalado. Conserva todas las funciones de la ventana. No se puede
-  arrastrar, maximizar ni acoplar, ni siquiera desde el encabezado de un diálogo como
-  Preferencias, que además no oscurece la pantalla alrededor del chat: siempre vuelve al
-  borde. Continúa la conversación abierta o cerrada hace menos de 30 minutos; en caso contrario, empieza
+  nativo de Wayland, GNOME 51 o posterior), o un degradado oscuro y suave, sin desenfoque,
+  más intenso debajo del chat para que el texto se lea sobre cualquier fondo. Entra
+  deslizándose desde fuera del borde derecho y sale de la misma forma; el degradado no se
+  desliza, sino que aparece con un fundido en su lugar; los globos aparecen uno tras otro,
+  desde el último mensaje hacia arriba. El historial y los botones de historial y de nueva
+  conversación están a la derecha. El chat tiene un ancho fijo según el ancho lógico de la
+  pantalla: 560 px desde 1600 px, 480 px desde 1200 px y 400 px en pantallas más chicas o
+  con escalado. Conserva todas las funciones de la ventana. No se puede arrastrar,
+  maximizar ni acoplar, ni siquiera desde el encabezado de un diálogo como Preferencias,
+  que además no oscurece la pantalla alrededor del chat: siempre vuelve al borde. Continúa
+  la conversación abierta o cerrada hace menos de 30 minutos; en caso contrario, empieza
   una nueva. Con el chat al frente, el atajo lo oculta, como antes.
 - **Campo de texto:** su altura se recalcula cuando el texto termina de distribuirse en
   líneas. Antes podía conservar una altura desactualizada, con la primera línea cortada
