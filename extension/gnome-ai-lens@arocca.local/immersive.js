@@ -10,7 +10,8 @@
 // over it. Its closing effect is turned into the same slide, back out (as ddterm
 // does: the effect is GNOME Shell's own, retargeted, so it ends as it would). The blur
 // behind the chat is the app's own (CSS backdrop-filter, which GTK asks the compositor
-// for). It is not a window to move: if it is moved anyway, it goes back.
+// for). It is not a window to move nor to resize: whatever moves it, resizes it,
+// maximizes or tiles it (a drag, a keyboard shortcut…), it goes back.
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
@@ -37,21 +38,38 @@ function isImmersive(win) {
 }
 
 /**
- * Where it goes: against the right edge of the current screen's work area, at its
- * full height.
+ * Where it goes: against the right edge of a screen's work area, at its full height.
  *
+ * @param {number} [monitor] - The screen (by default, the one the user is looking at).
  * @returns {number[]} x, y, width and height.
  */
-function dockedRect() {
-    const area = Main.layoutManager.getWorkAreaForMonitor(global.display.get_current_monitor());
+function dockedRect(monitor = global.display.get_current_monitor()) {
+    const area = Main.layoutManager.getWorkAreaForMonitor(monitor);
     const [, view] = SIZES.find(([screen]) => area.width >= screen);
     const width = Math.min(view, area.width);
     return [area.x + area.width - width, area.y, width, area.height];
 }
 
-function dock(win) {
-    const [x, y, width, height] = dockedRect();
-    win.move_resize_frame(true, x, y, width, height);
+function dock(win, rect = dockedRect(win.get_monitor())) {
+    if (maximized(win))
+        unmaximize(win);
+    win.move_resize_frame(true, ...rect);
+}
+
+// The maximize API changed in GNOME 51.
+function maximized(win) {
+    return win.get_maximize_flags ? win.get_maximize_flags() !== 0 : win.get_maximized() !== 0;
+}
+
+function unmaximize(win) {
+    if (win.set_unmaximize_flags)
+        win.set_unmaximize_flags(Meta.MaximizeFlags.BOTH);
+    else
+        win.unmaximize(Meta.MaximizeFlags.BOTH);
+}
+
+function sameRect(rect, [x, y, width, height]) {
+    return rect.x === x && rect.y === y && rect.width === width && rect.height === height;
 }
 
 /**
@@ -147,9 +165,10 @@ function slideOut(actor) {
  * Follow the app's windows; returns the signal ids to disconnect when it goes.
  *
  * @param {Meta.Window} win - A new window.
+ * @param {Set<Meta.Window>} grabbed - Windows being moved or resized by the user.
  * @returns {number[]}
  */
-function follow(win) {
+function follow(win, grabbed) {
     const skipEffect = () => {
         const actor = win.get_compositor_private();
         if (actor)
@@ -182,6 +201,29 @@ function follow(win) {
             dock(win);
         win.make_above();
     }));
+    // Back in place whenever anything else puts it elsewhere (a drag goes back when it
+    // ends), and never maximized nor tiled. If the screen does not let it be exactly
+    // there, it stays as close as it got instead of trying again.
+    let stuck = null;  // {target, result} when it was put back and did not get there
+    const keepDocked = () => {
+        if (!isImmersive(win) || grabbed.has(win) || !win.get_compositor_private())
+            return;
+        const target = dockedRect(win.get_monitor());
+        const rect = win.get_frame_rect();
+        if (!maximized(win)) {
+            if (sameRect(rect, target))
+                return;
+            if (stuck && stuck.target.every((v, i) => v === target[i]) && sameRect(rect, stuck.result))
+                return;
+        }
+        dock(win, target);
+        const result = win.get_frame_rect();
+        stuck = sameRect(result, target) ? null
+            : {target, result: [result.x, result.y, result.width, result.height]};
+    };
+    for (const signal of ['position-changed', 'size-changed', 'notify::maximized-horizontally',
+        'notify::maximized-vertically'])
+        handlers.push(win.connect(signal, keepDocked));
     return handlers;
 }
 
@@ -199,7 +241,7 @@ export function placeImmersive() {
         followed.delete(win);
     };
     const created = display.connect('window-created', (_display, win) => {
-        const handlers = follow(win);
+        const handlers = follow(win, grabbed);
         handlers.push(win.connect('unmanaged', () => forget(win)));
         followed.set(win, handlers);
     });
@@ -216,7 +258,13 @@ export function placeImmersive() {
         leaving.add(actor);
         actor.connect('destroy', () => leaving.delete(actor));
     });
+    const grabbed = new Set();
+    const grabbing = display.connect('grab-op-begin', (_display, win) => {
+        if (win)
+            grabbed.add(win);
+    });
     const moved = display.connect('grab-op-end', (_display, win) => {
+        grabbed.delete(win);
         if (win && isImmersive(win))
             dock(win);
     });
@@ -225,6 +273,7 @@ export function placeImmersive() {
         settle: () => [...leaving].forEach(actor => actor.remove_all_transitions()),
         stop: () => {
             display.disconnect(created);
+            display.disconnect(grabbing);
             display.disconnect(moved);
             global.window_manager.disconnect(mapped);
             global.window_manager.disconnect(destroyed);

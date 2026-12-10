@@ -521,22 +521,48 @@ window.immersive.frosted .immersive-floor {
   box-shadow: inset 1px 0 rgb(255 255 255 / 10%), -1px 0 rgb(0 0 0 / 30%);
 }
 
-window.immersive.shade .immersive-shade {
-  background-image: linear-gradient(to right, rgb(0 0 0 / 0.0%) 0%,
-                                    rgb(0 0 0 / 2.3%) 10%,
-                                    rgb(0 0 0 / 8.5%) 20%,
-                                    rgb(0 0 0 / 17.7%) 30%,
-                                    rgb(0 0 0 / 28.9%) 40%,
-                                    rgb(0 0 0 / 41.0%) 50%,
-                                    rgb(0 0 0 / 53.1%) 60%,
-                                    rgb(0 0 0 / 64.3%) 70%,
-                                    rgb(0 0 0 / 73.5%) 80%,
-                                    rgb(0 0 0 / 79.7%) 90%,
+/* The shade is one layer, the whole window wide (two side by side would show a seam
+   between them at fractional scales): it darkens up to the chat, whose width the
+   overlay's class gives (immersive.py: _fit), and is even under it. */
+.under-400 { --under: 400px; }
+.under-480 { --under: 480px; }
+.under-560 { --under: 560px; }
+
+window.immersive.shade .immersive-backdrop {
+  background-image: linear-gradient(to right, rgb(0 0 0 / 0.0%) 0,
+                                    rgb(0 0 0 / 2.3%) calc(10% - var(--under) * 0.1),
+                                    rgb(0 0 0 / 8.5%) calc(20% - var(--under) * 0.2),
+                                    rgb(0 0 0 / 17.7%) calc(30% - var(--under) * 0.3),
+                                    rgb(0 0 0 / 28.9%) calc(40% - var(--under) * 0.4),
+                                    rgb(0 0 0 / 41.0%) calc(50% - var(--under) * 0.5),
+                                    rgb(0 0 0 / 53.1%) calc(60% - var(--under) * 0.6),
+                                    rgb(0 0 0 / 64.3%) calc(70% - var(--under) * 0.7),
+                                    rgb(0 0 0 / 73.5%) calc(80% - var(--under) * 0.8),
+                                    rgb(0 0 0 / 79.7%) calc(90% - var(--under) * 0.9),
+                                    rgb(0 0 0 / 82.0%) calc(100% - var(--under) * 1),
                                     rgb(0 0 0 / 82.0%) 100%);
 }
 
-window.immersive.shade .immersive-floor {
-  background-color: rgb(0 0 0 / 82%);
+/* The shade does not slide in with the chat: it fades in where it is (immersive.py:
+   SHADE_IN). */
+@keyframes immersive-shade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+window.immersive.shade .immersive-backdrop.shade-in {
+  animation: immersive-shade-in 220ms ease-out both;
+}
+
+/* A dialog over the view (Preferences…) does not dim it: the dimming would cover the
+   whole window, a dark box over the desktop around the chat. */
+window.immersive floating-sheet > dimming,
+window.immersive bottom-sheet > dimming {
+  background: none;
 }
 
 .immersive-content {

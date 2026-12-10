@@ -85,8 +85,19 @@ de cierre de GNOME Shell: modifica sus transiciones (sin reducción de escala, c
 al final) y le agrega el deslizamiento hacia el borde, de modo que GNOME Shell lo termina y
 libera el actor como de costumbre. Antes de una captura, `settle()` concluye una salida en
 curso para que no aparezca en la imagen. Con la reducción de movimiento activada, solo
-aplica el fundido. La aplicación únicamente anima la aparición de los globos. El mismo
-enfoque utiliza la extensión ddterm.
+aplica el fundido. La aplicación únicamente anima la aparición de los globos y, en el
+estilo de degradado, la del degradado, que no se desliza con el chat: aparece con un
+fundido rápido en su lugar. El degradado es una sola capa del ancho de la ventana, que se
+oscurece hasta el chat y es uniforme debajo de él; dos capas contiguas mostrarían una
+línea entre ambas con escalado fraccionario. El mismo enfoque utiliza la extensión
+ddterm.
+
+La vista no se mueve ni cambia de tamaño. La aplicación impide que los encabezados, tanto
+los del chat como los de un diálogo abierto sobre la vista (Preferencias), arrastren la
+ventana. Además, `immersive.js` la devuelve a su lugar cada vez que cambia de posición o
+de tamaño, o se maximiza o se acopla a un lado (por un atajo de teclado, por ejemplo), y
+al terminar un arrastre. Si la pantalla no permite ubicarla exactamente allí, la deja
+lo más cerca posible, sin reintentar.
 
 El ancho de la ventana lo fija `immersive.js` según el ancho lógico del área de trabajo
 (1000, 800 o 620 px); la aplicación deriva de ese ancho, mediante puntos de quiebre de

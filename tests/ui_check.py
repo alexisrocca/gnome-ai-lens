@@ -828,6 +828,7 @@ def step_immersive_open(app, win):
     app.toggle_immersive()
     check(win.chat.last().has_css_class('pop-0') and not win.chat.last().has_css_class('pop-now'),
           'its bubbles pop in from the latest one up, once it has slid in')
+    check(app.immersive._shade.has_css_class('shade-in'), 'the shade fades in where it is')
     return True
 
 
@@ -890,6 +891,32 @@ def step_immersive_wide(app, win):
     prefs._style_row.set_selected(0)
     check(view.has_css_class('frosted'), 'and the frosted panel comes back')
     print(f'  (immersive view {view.get_width()}×{view.get_height()})')
+    prefs.present(view)
+    app.immersive_prefs = prefs
+    return True
+
+
+def descendants(widget):
+    child = widget.get_first_child()
+    while child is not None:
+        yield child
+        yield from descendants(child)
+        child = child.get_next_sibling()
+
+
+def step_immersive_prefs(app, win):
+    from gnome_ai_lens.ui.immersive import drags_window
+    view, prefs = app.immersive, app.immersive_prefs
+    handle = next((w for w in descendants(prefs) if isinstance(w, Gtk.WindowHandle)
+                   and w.get_mapped() and w.get_width() > 0), None)
+    if handle is None:
+        return False  # not shown yet
+    ok, point = handle.compute_point(view, Graphene.Point().init(handle.get_width() / 2, 4))
+    pins = [c for c in view.observe_controllers() if isinstance(c, Gtk.GestureClick)
+            and c.get_propagation_phase() == Gtk.PropagationPhase.CAPTURE]
+    check(ok and pins and drags_window(view.pick(point.x, point.y, Gtk.PickFlags.DEFAULT)),
+          "a dialog's header shown over it (Preferences) does not drag it either")
+    prefs.close()
     win.composer.set_text(IMMERSIVE_SAY)
     win.composer.emit('submit', '')
     return True
@@ -949,7 +976,8 @@ STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permi
          step_rich, step_rich_todo, step_rich_edit, step_rich_picture, step_rich_table, step_rich_done,
          step_retry, step_retry_done, step_queue, step_queue_done, step_search, step_model,
          step_model_done, step_long, step_long_top, step_long_end,
-         step_immersive_open, step_immersive_shown, step_immersive_wide, step_immersive_sent,
+         step_immersive_open, step_immersive_shown, step_immersive_wide, step_immersive_prefs,
+         step_immersive_sent,
          step_immersive_closed,
          step_immersive_new]
 
