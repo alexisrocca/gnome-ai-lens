@@ -4,7 +4,16 @@ import datetime
 import time
 import unittest
 
-from gnome_ai_lens.ui.formatting import duration, effort_label, percent, resets, tokens, window_title
+from gnome_ai_lens.ui.formatting import (
+    clock,
+    date_group,
+    duration,
+    effort_label,
+    percent,
+    resets,
+    tokens,
+    window_title,
+)
 
 
 def at(day, hour, minute=0):
@@ -16,6 +25,19 @@ class FormattingTest(unittest.TestCase):
         self.assertEqual(duration(8.7), '8\u00a0s')
         self.assertEqual(duration(65), '1\u00a0min 05\u00a0s')
         self.assertEqual(duration(725), '12\u00a0min')
+
+    def test_clock(self):
+        today = datetime.date(2026, 12, 10)
+        self.assertEqual(clock(at(today, 9, 5), today), '09:05')
+        self.assertEqual(clock(at(datetime.date(2026, 12, 9), 23), today), 'Ayer 23:00')
+
+    def test_date_group(self):
+        today = datetime.date(2026, 12, 10)
+        self.assertEqual(date_group(at(today, 9), today), 'Hoy')
+        self.assertEqual(date_group(at(datetime.date(2026, 12, 9), 23), today), 'Ayer')
+        self.assertEqual(date_group(at(datetime.date(2026, 12, 4), 8), today), 'Últimos 7 días')
+        self.assertEqual(date_group(at(datetime.date(2026, 11, 20), 8), today), 'Últimos 30 días')
+        self.assertEqual(date_group(at(datetime.date(2025, 3, 1), 8), today), 'Anteriores')
 
     def test_tokens(self):
         self.assertEqual(tokens(850), '850')

@@ -78,7 +78,8 @@ class StepRow(Gtk.Box):
         if diff:
             body.append(diff_block(diff))
         elif '\n' in detail or len(detail) > 60:
-            body.append(code_block(detail, 'sh' if name == 'Bash' else ''))
+            bash = name == 'Bash'
+            body.append(code_block(detail, 'sh' if bash else '', None if bash else 'Detalle'))
         # Like a terminal: long lines scroll sideways instead of wrapping.
         self._output = Gtk.Label(xalign=0, yalign=0, selectable=True, focusable=False,
                                  label='Todavía sin resultado.',

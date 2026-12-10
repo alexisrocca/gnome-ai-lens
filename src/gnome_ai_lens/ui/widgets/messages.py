@@ -3,9 +3,10 @@
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from ...rendering.markdown import markdown_blocks, text_markup
-from .common import code_block, copy_to_clipboard, markup_label, open_file, set_markup, thumbnail
+from ..formatting import clock, duration, when
+from .common import code_block, copy_to_clipboard, markup_label, open_file, set_markup
 from .formula import MathBlock
-from .media import ChartBlock, ImageBlock
+from .media import ChartBlock, ImageBlock, scaled_thumbnail
 from .table import TableBlock
 
 
@@ -42,18 +43,28 @@ def _copy_button(get_text, tooltip, icon_only=False):
     return button
 
 
-class UserMessage(Gtk.Box):
-    """The user's bubble, with its captures; copy and edit appear beside it on hover."""
+def _icon_button(icon, tooltip, **properties):
+    return Gtk.Button(icon_name=icon, tooltip_text=tooltip,
+                      css_classes=['flat', 'circular', 'message-action'], **properties)
 
-    def __init__(self, text, shots, files=()):
-        """shots: [(path, source)]; files: [(path, name)] attached files that are not images."""
-        super().__init__(spacing=4, halign=Gtk.Align.END, margin_start=24,
-                         css_classes=['user-message'])
+
+class UserMessage(Gtk.Box):
+    """The user's bubble, with its captures and the time it was sent; copy and edit
+    appear under it on hover."""
+
+    def __init__(self, text, shots, files=(), sent=None):
+        """shots: [(path, source)]; files: [(path, name)] attached files that are not
+        images; sent: when it was sent (epoch seconds), if known."""
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2, halign=Gtk.Align.END,
+                         margin_start=40, css_classes=['user-message'])
         self.text = text
         bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.END,
                          css_classes=['user-bubble'])
+        if sent:
+            bubble.append(Gtk.Label(label=clock(sent), xalign=1,
+                                    css_classes=['caption', 'message-meta']))
         for path, source in shots:
-            button = Gtk.Button(child=thumbnail(path, 280, 160), tooltip_text='Abrir la captura',
+            button = Gtk.Button(child=scaled_thumbnail(path, 280, 160), tooltip_text='Abrir la captura',
                                 halign=Gtk.Align.END, css_classes=['flat', 'thumb-button'])
             button.connect('clicked', lambda b, p=path: open_file(b, p))
             bubble.append(button)
@@ -61,34 +72,39 @@ class UserMessage(Gtk.Box):
                 bubble.append(Gtk.Label(label=source, xalign=1, ellipsize=Pango.EllipsizeMode.END,
                                         max_width_chars=40, css_classes=['caption', 'dim-label']))
         for path, name in files:
-            chip = Gtk.Button(child=Adw.ButtonContent(icon_name='text-x-generic-symbolic', label=name),
+            chip = Gtk.Button(child=Adw.ButtonContent(icon_name='text-x-generic-symbolic', label=name,
+                                                      can_shrink=True),
                               tooltip_text=f'Abrir {path}', halign=Gtk.Align.END,
                               css_classes=['flat', 'file-chip'])
             chip.connect('clicked', lambda b, p=path: open_file(b, p))
             bubble.append(chip)
         if text:
-            bubble.append(markup_label(GLib.markup_escape_text(text)))
-            actions = Gtk.Box(valign=Gtk.Align.END, css_classes=['message-actions'])
-            edit = Gtk.Button(icon_name='document-edit-symbolic', action_name='win.edit-message',
-                              action_target=GLib.Variant('s', text),
-                              tooltip_text='Editar: volver a escribirlo en el cuadro de texto',
-                              css_classes=['flat', 'circular', 'message-action'])
-            actions.append(edit)
-            actions.append(_copy_button(lambda: self.text, 'Copiar el mensaje', icon_only=True))
-            self.append(actions)
+            bubble.append(markup_label(GLib.markup_escape_text(text), 'message-text'))
         self.append(bubble)
+        if text:
+            actions = Gtk.Box(halign=Gtk.Align.END, css_classes=['message-actions'])
+            actions.append(_copy_button(lambda: self.text, 'Copiar el mensaje', icon_only=True))
+            actions.append(_icon_button('document-edit-symbolic',
+                                        'Editar: volver a escribirlo en el cuadro de texto',
+                                        action_name='win.edit-message',
+                                        action_target=GLib.Variant('s', text)))
+            self.append(actions)
 
 
 class AssistantMessage(Gtk.Box):
     """The agent's reply in Markdown. While it arrives it is redrawn at most every 60 ms,
-    and only from the first block that changed, so formulas and code already shown stay."""
+    and only from the first block that changed, so formulas and code already shown stay.
+    Once complete it gets a footer: copy, answer again (the latest reply only) and which
+    model answered and how long it took."""
 
-    def __init__(self, text=''):
+    def __init__(self, text='', meta=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2,
                          css_classes=['assistant-message'])
         self.text = text
+        self.meta = meta or {}
         self._pending = 0
         self._blocks = []  # [(kind, body, widget)] currently shown
+        self._regenerate = None
         self._content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.append(self._content)
 
@@ -114,7 +130,7 @@ class AssistantMessage(Gtk.Box):
             return pending
         if kind == 'image':
             return ImageBlock(*body)
-        return markup_label(text_markup(body))
+        return markup_label(text_markup(body), 'message-text')
 
     def _render(self):
         self._pending = 0
@@ -139,15 +155,42 @@ class AssistantMessage(Gtk.Box):
         self._blocks = shown
         return GLib.SOURCE_REMOVE
 
-    def finish(self):
+    def finish(self, meta=None):
         if self._pending:
             GLib.source_remove(self._pending)
             self._pending = 0
+        if meta:
+            self.meta = meta
         self._render()
-        if self.text.strip():
-            actions = Gtk.Box(spacing=2, css_classes=['message-actions'])
-            actions.append(_copy_button(lambda: self.text, 'Copiar la respuesta en Markdown'))
-            self.append(actions)
+        if not self.text.strip():
+            return
+        footer = Gtk.Box(spacing=2, css_classes=['message-actions', 'reply-footer'])
+        footer.append(_copy_button(lambda: self.text, 'Copiar la respuesta en Markdown',
+                                   icon_only=True))
+        self._regenerate = _icon_button('view-refresh-symbolic',
+                                        'Volver a responder el último mensaje',
+                                        action_name='win.retry', visible=False)
+        footer.append(self._regenerate)
+        details = [self.meta.get('model')]
+        if self.meta.get('seconds') is not None:
+            details.append(duration(self.meta['seconds']))
+        details = [detail for detail in details if detail]
+        if details:
+            meta = Gtk.Label(label=' · '.join(details), margin_start=6,
+                             css_classes=['caption', 'message-meta'])
+            if self.meta.get('time'):
+                meta.set_tooltip_text(when(self.meta['time']))
+            footer.append(meta)
+        self.append(footer)
+
+    def set_latest(self, latest):
+        """Only the latest reply offers to answer again."""
+        if self._regenerate:
+            self._regenerate.set_visible(latest)
+
+    @property
+    def latest(self):
+        return bool(self._regenerate and self._regenerate.get_visible())
 
 
 class ChatNotice(Gtk.Box):

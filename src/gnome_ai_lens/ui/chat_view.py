@@ -36,10 +36,10 @@ def widget_for_item(item, media_dir):
         shots = [(media_dir / shot['file'], shot.get('source', ''))
                  for shot in item.get('images') or []]
         files = [(f['path'], f.get('name') or f['path']) for f in item.get('files') or []]
-        return UserMessage(item.get('text', ''), shots, files)
+        return UserMessage(item.get('text', ''), shots, files, item.get('time'))
     if kind == 'assistant':
         message = AssistantMessage(item['text'])
-        message.finish()
+        message.finish({key: item[key] for key in ('model', 'seconds', 'time') if key in item})
         return message
     if kind == 'thinking':
         block = ThinkingBlock(item.get('text', ''))
@@ -157,10 +157,27 @@ class ChatView(Gtk.Stack):
     # --- content
 
     def add(self, widget):
-        """Add to the end; a step joins the previous ones if they are just before it,
-        and a new task list folds the older ones."""
+        """Add to the end (appearing with a short animation); a step joins the previous
+        ones if they are just before it, and a new task list folds the older ones."""
+        self._latest_reply(None)
+        widget.add_css_class('appear')
+        GLib.timeout_add(400, lambda: widget.remove_css_class('appear') or False)
         self._place(self._messages, widget, self._messages.get_last_child(), newest=True)
         self.set_visible_child_name('chat')
+
+    def _latest_reply(self, reply):
+        """Mark the reply that may be answered again (None: none)."""
+        for child in reversed(list(self.children())):
+            if isinstance(child, AssistantMessage) and child.latest:
+                child.set_latest(False)
+                break
+        if reply is not None:
+            reply.set_latest(True)
+
+    def reply_finished(self, reply):
+        """A reply was completed: if nothing came after it, it is the latest one."""
+        if self._messages.get_last_child() is reply:
+            self._latest_reply(reply)
 
     def _place(self, box, widget, last, newest=False):
         """Put widget after `last` in box (None: first), grouping steps. Returns what is
@@ -195,6 +212,8 @@ class ChatView(Gtk.Stack):
         last = None
         for item in items[-FIRST_ITEMS:]:
             last = self._place(self._messages, widget_for_item(item, media_dir), last, newest=True)
+        if isinstance(last, AssistantMessage):
+            last.set_latest(True)
         if items:
             self.set_visible_child_name('chat')
         self.follow()

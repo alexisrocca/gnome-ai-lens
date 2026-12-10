@@ -7,10 +7,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Graphene, Gtk, Pango
 
 from ...rendering.chart import data_table, parse_chart, render_chart
-from .common import code_block, copy_to_clipboard
+from .common import code_block, copy_to_clipboard, thumbnail
 
 REMOTE_LIMIT = 20 * 1024 * 1024
 REMOTE_TIMEOUT = 20
@@ -44,6 +44,19 @@ class ScaledImage(Gtk.Widget):
         shown = min(self.get_width(), width)
         snapshot.append_texture(self._texture,
                                 Graphene.Rect().init(0, 0, shown, shown * height / width))
+
+
+def scaled_thumbnail(path, width, height):
+    """A thumbnail that fits in width×height and shrinks with the window (down to 120 px
+    wide), so a capture never makes the chat wider than the window."""
+    try:
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), width, height, True)
+    except GLib.Error:
+        return thumbnail(path, width, height)
+    image = ScaledImage(Gdk.Texture.new_for_pixbuf(pixbuf), pixbuf.get_width(),
+                        pixbuf.get_height())
+    image.add_css_class('thumb')
+    return image
 
 
 def _notice(text):
@@ -84,7 +97,7 @@ class ChartBlock(Gtk.Box):
         if self.chart.notes:
             self.append(_notice('Nota: ' + '; '.join(self.chart.notes) + '.'))
 
-        actions = Gtk.Box(spacing=2, css_classes=['chart-actions'])
+        actions = Adw.WrapBox(child_spacing=2, line_spacing=2, css_classes=['chart-actions'])
         self._toggle = _small_button('view-list-bullet-symbolic', 'Ver datos',
                                      'Mostrar los datos del gráfico como tabla')
         self._toggle.connect('clicked', lambda b: self._switch())

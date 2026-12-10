@@ -1,6 +1,6 @@
 """Permission request from the agent (Claude Code or Codex)."""
 
-from gi.repository import GLib, Gtk, Pango
+from gi.repository import Adw, GLib, Gtk
 
 from ...claude.tools import tool_detail, tool_diff
 from .common import code_block, diff_block, markup_label
@@ -30,25 +30,28 @@ class PermissionCard(Gtk.Box):
         tool = request.get('tool_name', '')
         diff = tool_diff(tool, data)
         self.append(diff_block(diff) if diff else
-                    code_block(tool_detail(tool, data), 'sh' if tool == 'Bash' else ''))
+                    code_block(tool_detail(tool, data), 'sh' if tool == 'Bash' else '',
+                               None if tool == 'Bash' else 'Detalle'))
 
-        self._buttons = Gtk.Box(spacing=8)
-        if on_answer:
-            self._buttons.append(Gtk.Label(label='Enter: permitir · Esc: denegar', xalign=0,
-                                           hexpand=True, ellipsize=Pango.EllipsizeMode.END,
-                                           css_classes=['caption', 'dim-label']))
+        # The buttons go on more lines in narrow windows, aligned to the right.
+        self._buttons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        row = Adw.WrapBox(child_spacing=8, line_spacing=8, align=1.0)
         self.deny_button = Gtk.Button(label='Denegar', css_classes=['destructive-action'])
         self.deny_button.connect('clicked', lambda b: self.deny())
-        self._buttons.append(self.deny_button)
+        row.append(self.deny_button)
         rules = request.get('permission_suggestions') or []
         if rules:
             always = Gtk.Button(label='Permitir siempre',
                                 tooltip_text='Permitir esto sin preguntar durante esta conversación')
             always.connect('clicked', lambda b: self._answer(True, rules))
-            self._buttons.append(always)
+            row.append(always)
         self.allow_button = Gtk.Button(label='Permitir', css_classes=['suggested-action'])
         self.allow_button.connect('clicked', lambda b: self.allow())
-        self._buttons.append(self.allow_button)
+        row.append(self.allow_button)
+        self._buttons.append(row)
+        if on_answer:
+            self._buttons.append(Gtk.Label(label='Enter permite · Esc deniega', xalign=1,
+                                           wrap=True, css_classes=['caption', 'dim-label']))
         self.append(self._buttons)
 
     @property

@@ -454,9 +454,10 @@ class LensWindow(Adw.ApplicationWindow):
         if self._reply:
             self._reply.append_text(chunk)
 
-    def end_reply(self):
+    def end_reply(self, meta=None):
         if self._reply:
-            self._reply.finish()
+            self._reply.finish(meta)
+            self.chat.reply_finished(self._reply)
             self._reply = None
 
     def begin_thinking(self):

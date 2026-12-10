@@ -13,6 +13,7 @@ agent's session.
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol
@@ -50,7 +51,8 @@ class ConversationView(Protocol):
 
     def begin_reply(self) -> None: ...
     def append_reply(self, chunk: str) -> None: ...
-    def end_reply(self) -> None: ...
+    def end_reply(self, meta: dict) -> None:
+        """The reply is complete; meta: {'model', 'seconds', 'time'} for its footer."""
 
     def begin_thinking(self) -> None: ...
     def append_thinking(self, chunk: str) -> None: ...
@@ -103,6 +105,8 @@ class ConversationController:
         self.conversation = history.new(self.default_provider.id)
         self.session = self._activate()
         self.busy = False
+        self._started = 0.0  # when the current turn began (monotonic)
+        self._model_names: dict[str, dict[str, str]] = {}  # provider id -> {model id: name}
         self._interrupted = False
         self._reply: str | None = None           # reply currently arriving
         self._thinking: str | None = None        # reasoning currently arriving
@@ -306,6 +310,8 @@ class ConversationController:
         self.view.show_context(None)
 
     def _set_busy(self, busy: bool, status: str | None = None) -> None:
+        if busy and not self.busy:
+            self._started = time.monotonic()
         self.busy = busy
         if not busy:
             self._interrupted = False
@@ -338,13 +344,23 @@ class ConversationController:
         if text.strip():
             self.conversation.add({'kind': 'thinking', 'text': text})
 
+    def model_name(self) -> str:
+        """The model answering: its name, or the agent's name for its default model."""
+        model = self.config.get(self.provider.model_key)
+        if not model:
+            return self.provider.name
+        names = {**dict(self.provider.models), **self._model_names.get(self.provider.id, {})}
+        return names.get(model, model)
+
     def _finish_reply(self) -> None:
         if self._reply is None:
             return
         text, self._reply = self._reply, None
-        self.view.end_reply()
+        meta = {'model': self.model_name(), 'seconds': round(time.monotonic() - self._started),
+                'time': round(time.time())}
+        self.view.end_reply(meta)
         if text.strip():
-            self.conversation.add({'kind': 'assistant', 'text': text})
+            self.conversation.add({'kind': 'assistant', 'text': text, **meta})
 
     def _close_permission(self, request_id: str, item: dict, verdict: str, notify_view=True) -> None:
         item['verdict'] = verdict
@@ -395,6 +411,7 @@ class ConversationController:
 
     def _on_system(self, event: dict) -> None:
         if event.get('subtype') == 'models':
+            self._model_names[self.provider.id] = dict(event.get('models') or [])
             self.view.show_models(self.provider, event.get('models') or [])
             return
         conv = self.conversation

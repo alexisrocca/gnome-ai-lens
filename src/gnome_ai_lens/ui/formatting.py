@@ -26,6 +26,30 @@ def when(timestamp, today=None):
     return label if day.year == today.year else f'{label} {day.year}'
 
 
+def clock(timestamp, today=None):
+    """'19:20' for today; otherwise like when(): 'Ayer 08:05', '3 dic'."""
+    today = today or datetime.date.today()
+    if datetime.date.fromtimestamp(timestamp) == today:
+        return time.strftime('%H:%M', time.localtime(timestamp))
+    return when(timestamp, today)
+
+
+def date_group(timestamp, today=None):
+    """The history section a date falls in: 'Hoy', 'Ayer', 'Últimos 7 días',
+    'Últimos 30 días' or 'Anteriores'."""
+    today = today or datetime.date.today()
+    days = (today - datetime.date.fromtimestamp(timestamp)).days
+    if days <= 0:
+        return 'Hoy'
+    if days == 1:
+        return 'Ayer'
+    if days < 7:
+        return 'Últimos 7 días'
+    if days < 30:
+        return 'Últimos 30 días'
+    return 'Anteriores'
+
+
 def effort_label(effort):
     """'Alto'; an unknown level is shown as is, and None as the model's default."""
     if effort is None:

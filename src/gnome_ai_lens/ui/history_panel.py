@@ -2,7 +2,8 @@
 
 from gi.repository import Adw, GObject, Gtk, Pango
 
-from .formatting import when
+from ..conversation.providers import provider
+from .formatting import clock, date_group
 
 
 class HistoryRow(Gtk.ListBoxRow):
@@ -26,7 +27,12 @@ class HistoryRow(Gtk.ListBoxRow):
     def refresh(self):
         self._title.set_label(self.conversation.title or 'Conversación')
         self._title.set_tooltip_text(self.conversation.title)
-        self._when.set_label(when(self.conversation.updated))
+        agent = provider(self.conversation.provider).name
+        self._when.set_label(f'{agent} · {clock(self.conversation.updated)}')
+
+    @property
+    def group(self):
+        return date_group(self.conversation.updated)
 
 
 class HistoryPanel(Adw.Bin):
@@ -43,9 +49,12 @@ class HistoryPanel(Adw.Bin):
         self._query = ''
         self._list = Gtk.ListBox(css_classes=['navigation-sidebar'])
         self._list.set_filter_func(lambda row: row.conversation.matches(self._query))
+        self._list.set_header_func(self._header)
         self._list.connect('row-activated', lambda box, row: self.emit('open', row.conversation))
-        self._list.set_placeholder(Gtk.Label(label='Todavía no hay conversaciones.', wrap=True,
-                                             margin_top=24, css_classes=['dim-label']))
+        self._placeholder = Gtk.Label(label='Todavía no hay conversaciones.', wrap=True,
+                                      margin_top=24, margin_start=12, margin_end=12,
+                                      justify=Gtk.Justification.CENTER, css_classes=['dim-label'])
+        self._list.set_placeholder(self._placeholder)
         search = Gtk.SearchEntry(placeholder_text='Buscar', margin_start=8, margin_end=8,
                                  margin_bottom=6)
         search.connect('search-changed', self._on_search)
@@ -82,6 +91,7 @@ class HistoryPanel(Adw.Bin):
             self._list.remove(row)
         self._list.prepend(row)
         row.refresh()
+        self._list.invalidate_headers()
         self._list.select_row(row)
 
     def select(self, conversation):
@@ -97,9 +107,21 @@ class HistoryPanel(Adw.Bin):
         if row:
             self._list.remove(row)
 
+    @staticmethod
+    def _header(row, before):
+        """A heading over the first conversation of each period (Hoy, Ayer…)."""
+        group = row.group
+        if before is not None and before.group == group:
+            row.set_header(None)
+            return
+        row.set_header(Gtk.Label(label=group, xalign=0, css_classes=['history-heading']))
+
     def _on_search(self, entry):
         self._query = entry.get_text().strip().lower()
+        self._placeholder.set_label('Nada coincide con la búsqueda.' if self._query
+                                    else 'Todavía no hay conversaciones.')
         self._list.invalidate_filter()
+        self._list.invalidate_headers()
 
     def _confirm_delete(self, conversation):
         dialog = Adw.AlertDialog(heading='¿Borrar la conversación?',

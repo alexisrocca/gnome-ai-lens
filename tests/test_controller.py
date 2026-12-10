@@ -435,8 +435,16 @@ class CodexControllerTest(ControllerCase):
 
     def test_reasoning_and_plan(self):
         self.turn('THINK')
-        self.assertEqual(self.controller.conversation.items[1],
-                         {'kind': 'thinking', 'text': '**Looking** at it carefully.'})
+        thinking = dict(self.controller.conversation.items[1])
+        self.assertIsInstance(thinking.pop('time'), int)
+        self.assertEqual(thinking, {'kind': 'thinking', 'text': '**Looking** at it carefully.'})
+        reply = self.controller.conversation.items[-1]
+        self.assertEqual(reply['kind'], 'assistant')
+        self.assertEqual(reply['model'], 'ChatGPT')  # the default model: the agent's name
+        self.assertGreaterEqual(reply['seconds'], 0)
+        [meta] = self.view.named('end_reply')[-1:]
+        self.assertEqual(meta[0]['model'], 'ChatGPT')
+        self.assertEqual(self.controller.model_name(), 'ChatGPT')
         self.turn('PLAN')
         plan = [i for i in self.controller.conversation.items if i['kind'] == 'tool'][-1]
         self.assertEqual(plan['name'], 'TodoWrite')
@@ -448,6 +456,8 @@ class CodexControllerTest(ControllerCase):
         provider, models = self.view.named('show_models')[-1]
         self.assertEqual(provider.id, 'codex')
         self.assertEqual(models, [('gpt-fast', 'GPT Fast'), ('gpt-deep', 'GPT Deep')])
+        self.controller.set_model('gpt-deep')
+        self.assertEqual(self.controller.model_name(), 'GPT Deep', 'replies name the model')
 
     def test_limits_are_kept_per_agent(self):
         self.turn('hello')

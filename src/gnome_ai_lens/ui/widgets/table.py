@@ -8,9 +8,10 @@ from .common import copy_button, set_markup
 ALIGN = {'left': 0.0, 'center': 0.5, 'right': 1.0}
 
 
-class TableBlock(Gtk.Overlay):
+class TableBlock(Gtk.Box):
     def __init__(self, text):
-        super().__init__(halign=Gtk.Align.START, css_classes=['md-table'])
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.START,
+                         css_classes=['md-table'])
         self.source = text
         header, aligns, rows = parse_table(text)
         self.columns, self.rows = len(header), len(rows)
@@ -27,7 +28,12 @@ class TableBlock(Gtk.Overlay):
                 elif row_index % 2 == 0:
                     label.add_css_class('md-even')
                 grid.attach(label, column, row_index, 1, 1)
-        self.set_child(Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER,
-                                          propagate_natural_height=True,
-                                          propagate_natural_width=True, child=grid))
-        self.add_overlay(copy_button(text, 'Copiar la tabla en Markdown'))
+        header = Gtk.Box(css_classes=['code-header', 'table-header'])
+        header.append(Gtk.Image(icon_name='view-grid-symbolic', css_classes=['dim-label']))
+        header.append(Gtk.Label(label='Tabla', xalign=0, hexpand=True, margin_start=6,
+                                css_classes=['caption', 'code-language']))
+        header.append(copy_button(text, 'Copiar la tabla en Markdown'))
+        self.append(header)
+        self.append(Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER,
+                                       propagate_natural_height=True,
+                                       propagate_natural_width=True, child=grid))

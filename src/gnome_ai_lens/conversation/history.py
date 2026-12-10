@@ -1,10 +1,11 @@
 """Conversation history on disk.
 
 Each conversation is `<dir>/<id>.json` plus a `<dir>/<id>/` directory with its
-captures. Items (`items`) are dictionaries with a `kind`:
+captures. Items (`items`) are dictionaries with a `kind` and the `time` they were
+added (epoch seconds; missing in conversations from before 0.8):
 
     user        text, images: [{file, source}], files: [{path, name}]
-    assistant   text
+    assistant   text, model, seconds (how long the turn had taken)
     thinking    text (the agent's reasoning, as far as it shows it)
     tool        name, input, output?, error?, images: [file]
     permission  request: {tool_name, display_name, input, description}, verdict
@@ -51,6 +52,7 @@ class Conversation:
         return self.directory / self.id
 
     def add(self, item):
+        item.setdefault('time', round(time.time()))
         self.items.append(item)
         self.save()
         return item

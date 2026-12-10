@@ -75,6 +75,22 @@ def render(widget, name):
     texture.save_to_png(str(Path(SCREENSHOTS) / name))
 
 
+def check_fits(win, what):
+    """Nothing in the chat may ask for more width than the narrowest window has: the
+    breakpoint container would cut it off instead of shrinking it."""
+    from gnome_ai_lens.ui.window import MIN_WIDTH
+    column = MIN_WIDTH - 32  # the chat column's margins
+    wide = [(type(child).__name__, child.measure(Gtk.Orientation.HORIZONTAL, -1)[0])
+            for child in win.chat.children()]
+    wide = [(name, width) for name, width in wide if width > column]
+    for name, width in [('composer', win.composer.measure(Gtk.Orientation.HORIZONTAL, -1)[0]),
+                        ('status bar', win.status_bar.measure(Gtk.Orientation.HORIZONTAL, -1)[0])]:
+        compact = name != 'status bar' or win.status_bar.compact
+        if compact and width > MIN_WIDTH:
+            wide.append((name, width))
+    check(not wide, f'{what} fits in a {MIN_WIDTH} px window' + (f': {wide}' if wide else ''))
+
+
 def last_argv():
     import json
     return json.loads((TMP / 'argv.log').read_text().splitlines()[-1])
@@ -144,6 +160,7 @@ def step_capture_done(app, win):
     check(len(win.history_panel) == 1, 'shown in the history panel')
     check(not win.chat._thinking.get_visible() and not win._title.get_subtitle(),
           'no indicator left after finishing')
+    check_fits(win, 'a message with a capture')
     win.send('PERMISSION')
 
 
@@ -152,6 +169,7 @@ def step_permission(app, win):
     if not cards:
         return False  # the request has not arrived yet
     render(win, 'permiso.png')
+    check_fits(win, 'a permission request')
     cards[0].allow_button.emit('clicked')
     return True
 
@@ -520,8 +538,9 @@ def step_composer(app, win):
           and not win.redirects_typing(win._search_entry.get_delegate()),
           'they go to the composer from the chat, not from a text field')
     print('Add menu')
-    row_children = [child for child in composer._row if not isinstance(child, Gtk.Native)]
-    check(len(row_children) == 3, 'the box holds one add button, the text and send')
+    actions = list(composer._add.get_parent())
+    check(actions == [composer._add, composer._hint, composer._send],
+          'under the text: one add button, the keys hint and send')
     check(list(composer.add_items) == ['zone', 'window', 'files'],
           'the add menu offers a zone, a window and files')
     composer._add.popup()
@@ -612,6 +631,7 @@ def step_media_done(app, win):
     check(local.loaded, 'a local image is shown')
     check(not remote.loaded, 'an image from the internet waits for a click')
     render(win, 'graficos.png')
+    check_fits(win, 'a chart and images')
     chart._switch()
     check(chart._views.get_visible_child_name() == 'data', 'the chart opens as a table')
     return True
@@ -660,11 +680,12 @@ def step_rich_table(app, win):
 def step_rich_done(app, win):
     [table] = blocks_of(win, TableBlock)
     check((table.columns, table.rows) == (2, 2), 'a Markdown table is a table')
-    code = [b for b in blocks_of(win, Gtk.Overlay) if b.has_css_class('code-block')]
+    code = [b for b in blocks_of(win, Gtk.Box) if b.has_css_class('code-block')]
     if GtkSource is not None:
-        check(code and isinstance(code[-1].get_child().get_last_child(), HighlightedCode),
+        check(code and isinstance(code[-1].get_last_child(), HighlightedCode),
               'code is highlighted (GtkSourceView)')
     render(win, 'enriquecido.png')
+    check_fits(win, 'reasoning, tasks, a diff, a table and code')
     print('Retry')
     win.send('FLAKY')
 

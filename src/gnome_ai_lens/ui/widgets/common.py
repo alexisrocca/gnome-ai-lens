@@ -56,7 +56,13 @@ def copy_button(text, tooltip='Copiar'):
     button = Gtk.Button(icon_name='edit-copy-symbolic', tooltip_text=tooltip,
                         halign=Gtk.Align.END, valign=Gtk.Align.START,
                         css_classes=['flat', 'circular', 'block-copy'])
-    button.connect('clicked', lambda b: copy_to_clipboard(b, text))
+
+    def copied(_button):
+        copy_to_clipboard(button, text)
+        button.set_icon_name('object-select-symbolic')  # a check, for a moment
+        GLib.timeout_add(1500, lambda: button.set_icon_name('edit-copy-symbolic') or False)
+
+    button.connect('clicked', copied)
     return button
 
 
@@ -86,7 +92,7 @@ class HighlightedCode(Gtk.ScrolledWindow):
         self._buffer.set_text(text)
         view = GtkSource.View(buffer=self._buffer, editable=False, cursor_visible=False,
                               monospace=True, top_margin=8, bottom_margin=8, left_margin=10,
-                              right_margin=40, css_classes=['code-view'])
+                              right_margin=10, css_classes=['code-view'])
         self.set_child(view)
         self._handler = 0
         self.connect('realize', self._on_realize)
@@ -110,9 +116,9 @@ class HighlightedCode(Gtk.ScrolledWindow):
             self._buffer.set_style_scheme(scheme)
 
 
-def code_block(text, language_name=''):
+def code_block(text, language_name='', title=None):
     """A code block: highlighted when the language is known and GtkSourceView is
-    installed, with its language named on top and a copy button."""
+    installed, under a strip with its language (or title) and a copy button."""
     language = source_language(language_name)
     if language is not None:
         content = HighlightedCode(text, language)
@@ -122,14 +128,15 @@ def code_block(text, language_name=''):
         content = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER,
                                      hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
                                      propagate_natural_height=True, child=label)
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    if language_name:
-        box.append(Gtk.Label(label=language_label(language_name, language), xalign=0,
-                             css_classes=['caption', 'dim-label', 'code-language']))
+    header = Gtk.Box(css_classes=['code-header'])
+    name = title or (language_label(language_name, language) if language_name else 'Código')
+    header.append(Gtk.Label(label=name, xalign=0, hexpand=True,
+                            css_classes=['caption', 'code-language']))
+    header.append(copy_button(text))
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=['code-block'])
+    box.append(header)
     box.append(content)
-    overlay = Gtk.Overlay(child=box, css_classes=['code-block'])
-    overlay.add_overlay(copy_button(text))
-    return overlay
+    return box
 
 
 def diff_block(lines, max_height=320):

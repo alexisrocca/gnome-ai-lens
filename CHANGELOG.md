@@ -1,5 +1,25 @@
 # Registro de cambios
 
+## Sin publicar
+
+- **Tamaño mínimo:** ningún elemento del chat pide más ancho que la ventana más angosta
+  (360 px). Antes, una captura en un mensaje, un pedido de permiso o los botones de un
+  gráfico podían exceder ese ancho, y el contenido, incluida la barra de título, se
+  recortaba a la derecha. Las miniaturas se achican, y los botones de los permisos y de
+  los gráficos pasan a otra línea.
+- Diseño renovado, con referencias de Moose:
+  - Burbuja del usuario en gris neutro, con la hora de envío.
+  - Texto con más interlineado.
+  - Debajo de cada respuesta, el modelo que respondió y la duración, con botones para
+    copiar y, en la última, para volver a responder.
+  - Campo de texto en dos filas: el texto arriba; el botón **+**, la ayuda de teclado y
+    el envío debajo.
+  - Código y tablas en tarjetas con una franja que indica el lenguaje y el botón de copiar.
+  - Los pasos se agrupan en una tarjeta.
+  - El historial se divide por período (Hoy, Ayer, Últimos 7 días…) e indica el
+    asistente de cada conversación.
+  - Los mensajes nuevos aparecen con una animación breve.
+
 ## 0.7.0
 
 - **Reintentar** desde el aviso de error: envía de nuevo el último mensaje con sus adjuntos.

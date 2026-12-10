@@ -74,15 +74,15 @@ class Composer(Gtk.Box):
                                                   child=self._quick, visible=False)
 
         self.input_view, self._spelling = input_view(
-            wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False, top_margin=7,
-            bottom_margin=7, left_margin=4, right_margin=4)
+            wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False, top_margin=8,
+            bottom_margin=6, left_margin=10, right_margin=10)
         self.input_view.update_property([Gtk.AccessibleProperty.LABEL], ['Mensaje'])
         keys = Gtk.EventControllerKey()
         keys.connect('key-pressed', self._on_key)
         self.input_view.add_controller(keys)
         self.input_view.connect('paste-clipboard', self._on_paste)
         self._placeholder = Gtk.Label(label=self.PLACEHOLDER, xalign=0, can_target=False,
-                                      valign=Gtk.Align.START, margin_top=7, margin_start=4,
+                                      valign=Gtk.Align.START, margin_top=8, margin_start=10,
                                       ellipsize=Pango.EllipsizeMode.END,
                                       css_classes=['dim-label'])
         self.input_view.get_buffer().connect('changed', lambda b: self._on_changed())
@@ -107,10 +107,17 @@ class Composer(Gtk.Box):
         self._send.connect('clicked',
                            lambda b: self.emit('stop') if self.busy else self.emit('submit', ''))
 
-        self._row = row = Gtk.Box(spacing=6, css_classes=['composer'])
-        row.append(self._add)
+        # The text on top, the whole width; under it, the add menu, a hint and send.
+        self._hint = Gtk.Label(label='Enter envía · Mayús+Enter, nueva línea', xalign=1,
+                               hexpand=True, ellipsize=Pango.EllipsizeMode.END,
+                               css_classes=['caption', 'composer-hint'])
+        actions = Gtk.Box(spacing=6, css_classes=['composer-actions'])
+        actions.append(self._add)
+        actions.append(self._hint)
+        actions.append(self._send)
+        self._row = row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=['composer'])
         row.append(input_overlay)
-        row.append(self._send)
+        row.append(actions)
         window_picker.set_parent(row)
         click = Gtk.GestureClick()  # the padding around the text also focuses it
         click.connect('released', lambda *a: self.focus())

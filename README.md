@@ -36,6 +36,9 @@ El ícono del panel ofrece las mismas acciones y la opción de iniciar una conve
 - También se pueden adjuntar **archivos** (con el botón **+** del campo de texto o arrastrándolos): los archivos de
   texto de hasta 200 KB se envían con su contenido; los demás (PDF, archivos grandes o
   binarios) se indican por su ruta para que el asistente los lea con sus herramientas.
+- Debajo de cada respuesta se indican el modelo que respondió y cuánto tardó, con
+  botones para copiar la respuesta y, en la última, para volver a responderla. El
+  historial agrupa las conversaciones por período (Hoy, Ayer, Últimos 7 días…).
 - Enter envía y Mayús+Enter agrega una línea. Con el campo vacío, ↑ y ↓ recorren los
   mensajes enviados en la conversación; el botón *Editar* de cada mensaje lo copia al
   campo para corregirlo. Al escribir con el foco en otro lugar de la ventana, el texto va
