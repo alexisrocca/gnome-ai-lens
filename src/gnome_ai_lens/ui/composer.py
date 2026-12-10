@@ -92,7 +92,11 @@ class Composer(Gtk.Box):
                                                  propagate_natural_height=True,
                                                  max_content_height=self.MAX_HEIGHT,
                                                  child=self.input_view)
-        input_overlay = Gtk.Overlay(child=self.input_scroller, hexpand=True, valign=Gtk.Align.CENTER)
+        # While the text fits, the box is exactly as tall as the text and never scrolled.
+        self.input_scroller.get_vadjustment().connect('changed', self._on_text_height)
+        self.input_view.connect('map', lambda view: self._schedule_fit())
+        self._fit_pending = 0
+        input_overlay = Gtk.Overlay(child=self.input_scroller, hexpand=True)
         input_overlay.add_overlay(self._placeholder)
 
         # One button with what can be added as context: a zone, a window, files.
@@ -342,6 +346,34 @@ class Composer(Gtk.Box):
     def _on_changed(self):
         self._sync()
         self._update_commands()
+        self._schedule_fit()
+
+    def _schedule_fit(self):
+        if not self._fit_pending:
+            self._fit_pending = GLib.idle_add(self._fit_text)
+
+    def _on_text_height(self, adjustment):
+        """The text's laid-out height changed. If the box is not as tall as the text
+        (up to its maximum), it kept a stale size: measure it again."""
+        text, box = adjustment.get_upper(), adjustment.get_page_size()
+        wanted = min(text, self.input_scroller.get_max_content_height())
+        if abs(box - wanted) > 1:
+            self._schedule_fit()
+        self._keep_top()
+
+    def _fit_text(self):
+        """GtkTextView knows the height of its lines only after laying them out, and
+        does not always ask to be measured again then: without this, the box keeps a
+        stale height (the first line cut at the top, or space left under the text)."""
+        self._fit_pending = 0
+        self.input_view.queue_resize()
+        self._keep_top()
+        return GLib.SOURCE_REMOVE
+
+    def _keep_top(self):
+        adjustment = self.input_scroller.get_vadjustment()
+        if adjustment.get_upper() <= adjustment.get_page_size() + 1 and adjustment.get_value():
+            adjustment.set_value(0)
 
     def _sync(self):
         has = self.has_attachments

@@ -6,6 +6,7 @@ conversation.ConversationController; this class implements ConversationView.
 
 import re
 import shutil
+import time
 from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
@@ -61,7 +62,7 @@ class LensWindow(Adw.ApplicationWindow):
         self.composer.connect('empty-enter', lambda c: self._answer_pending(True))
         self.composer.connect('send-now', lambda c: self.controller.interrupt())
         self.composer.connect('unqueue', lambda c: self._unqueue())
-        self.composer.sent_messages = self._sent_messages
+        self.composer.sent_messages = self.sent_messages
         self.status_bar = StatusBar()
         self.status_bar.connect('provider-changed', lambda b, provider: self.set_provider(provider))
         self.status_bar.connect('effort-changed', lambda b, effort: self.set_effort(effort or None))
@@ -73,7 +74,8 @@ class LensWindow(Adw.ApplicationWindow):
         self.history_panel.set_conversations(history.load_all())
         self._build()
         self.controller = ConversationController(config, history, self)
-        self.connect('notify::visible', lambda w, _p: w.get_visible() or w.remember_size())
+        self.hidden_at = float('-inf')  # when the window was last hidden (monotonic)
+        self.connect('notify::visible', lambda w, _p: w.get_visible() or w._on_hidden())
         clean_pasted()
 
     def _build(self):
@@ -209,6 +211,10 @@ class LensWindow(Adw.ApplicationWindow):
     def focus_input(self):
         self.composer.focus()
 
+    def _on_hidden(self):
+        self.hidden_at = time.monotonic()
+        self.remember_size()
+
     def remember_size(self):
         """Store the window size for the next start (not while maximized)."""
         if self.is_maximized() or self.is_fullscreen():
@@ -219,7 +225,7 @@ class LensWindow(Adw.ApplicationWindow):
         self.config.update(window_width=width, window_height=height)
         save_config(self.config, self.config_path)
 
-    def _sent_messages(self):
+    def sent_messages(self):
         """The texts the user sent in this conversation, oldest first (↑/↓ in the composer)."""
         return [item['text'] for item in self.conversation.items
                 if item.get('kind') == 'user' and item.get('text')]
@@ -243,8 +249,13 @@ class LensWindow(Adw.ApplicationWindow):
         """Send the composer's content (plus a quick action's request). While a reply is
         arriving it waits in a queue and goes as soon as the reply ends."""
         taken = self.composer.take(prompt)
-        if not taken:
-            return
+        if taken:
+            self.send_message(*taken)
+
+    def send_message(self, text, attachments=()):
+        """Send a message (from the composer or the launcher); while a reply is arriving
+        it waits in the queue."""
+        taken = (text, list(attachments))
         if not self.controller.busy:
             self.controller.send(*taken)
             return

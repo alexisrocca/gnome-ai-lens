@@ -10,7 +10,7 @@ window picker to a mock extension → formulas →
 idle timeout and --resume → ChatGPT → grouped steps, composer and a small window →
 charts and images in a reply → reasoning, task list, diff, tool image, table and code →
 retry → queued message and permission keys → search → model menu → long conversation
-loaded on demand and smooth scrolling.
+loaded on demand and smooth scrolling → the launcher (the chat shortcut).
 """
 
 import os
@@ -62,10 +62,14 @@ def check(condition, message):
         failures.append(message)
 
 
-def render(widget, name):
+def render(widget, name, background=None):
     if not SCREENSHOTS:
         return
     snapshot = Gtk.Snapshot()
+    if background:  # widgets drawn on a transparent window
+        from gi.repository import Graphene
+        rect = Graphene.Rect().init(0, 0, widget.get_width(), widget.get_height())
+        snapshot.append_color(background, rect)
     Gtk.WidgetPaintable.new(widget).snapshot(snapshot, widget.get_width(), widget.get_height())
     node = snapshot.to_node()
     if node is None:  # not drawn yet
@@ -497,7 +501,7 @@ def step_composer(app, win):
     check(composer.text == 'STEPS', '↓ from its last line goes to the next one')
     composer._on_key(None, Gdk.KEY_Down, 0, 0)
     check(composer.text == '', '↓ past the last message leaves the box empty')
-    composer.sent_messages = win._sent_messages
+    composer.sent_messages = win.sent_messages
     win.activate_action('win.edit-message', GLib.Variant('s', 'corregido'))
     check(composer.text == 'corregido', '"Editar" puts a message back in the composer')
     composer.take()
@@ -576,6 +580,32 @@ def step_composer_shot(app, win):
     if app.composer_steps < 6:
         return False
     render(win, 'composer.png')
+    composer.take()
+    app.typed = 0
+    return True
+
+
+TYPED = 'que cambio le harias a gnome si tuvieras que hacerle una feature o improvement?'
+
+
+def step_typing(app, win):
+    """Typing, the text box grows with the text: never scrolled nor cut while it fits."""
+    composer = win.composer
+    buffer = composer.input_view.get_buffer()
+    if app.typed < len(TYPED):
+        buffer.insert_at_cursor(TYPED[app.typed:app.typed + 4], -1)
+        app.typed += 4
+        return False
+    app.typed += 1
+    if app.typed < len(TYPED) + 4:
+        return False
+    scroller, view = composer.input_scroller, composer.input_view
+    adj = scroller.get_vadjustment()
+    print(f'  (text box {scroller.get_height()} px, text {view.get_height()} px, '
+          f'scrolled {adj.get_value():.0f}, page {adj.get_page_size():.0f}/{adj.get_upper():.0f})')
+    check(adj.get_value() == 0 and adj.get_upper() <= adj.get_page_size(),
+          'the typed text fits: the box is not scrolled nor cut')
+    render(win, 'escribiendo.png')
     composer.take()
     print('Small window')
     win.set_default_size(360, 420)
@@ -788,6 +818,75 @@ def step_long_end(app, win):
     return True
 
 
+def step_runner_open(app, win):
+    print('Launcher')
+    win.set_visible(False)
+    app.toggle_runner()
+    return True
+
+
+def step_runner_shown(app, win):
+    from gnome_ai_lens.ui.runner import RUNNER_TITLE
+    runner = app.runner
+    app.runner_ticks = getattr(app, 'runner_ticks', 0) + runner.get_mapped()
+    if app.runner_ticks < 3:
+        return False  # not drawn yet
+    check(runner.get_title() == RUNNER_TITLE, 'the shortcut opens the launcher, found by its title')
+    check(runner._targets.get_reveal_child() and 'Larga' in runner._continue_label.get_label()
+          and runner.continues, 'it offers to continue the conversation closed a moment ago')
+    check(runner.get_focus() is runner.composer.input_view, 'with the text box focused')
+    view = runner.composer.input_view
+    check(view.get_height() == view.measure(Gtk.Orientation.VERTICAL, view.get_width())[1],
+          f'the empty text box is as tall as its line ({view.get_height()} px)')
+    print(f'  (launcher {runner.get_width()}×{runner.get_height()})')
+    gray = Gdk.RGBA()
+    gray.parse('#808080')
+    render(runner, 'lanzador.png', gray)
+    runner.composer.set_text('desde el lanzador')
+    runner.composer.emit('submit', '')
+    return True
+
+
+def step_runner_sent(app, win):
+    check(not app.runner.get_visible() and win.get_visible(), 'sending closes it and opens the chat')
+    check(win.conversation is app.long and items(win, 'user')[-1]['text'] == 'desde el lanzador'
+          and win.conversation.items[-1]['kind'] == 'assistant',
+          'the message went to that conversation, with its reply')
+    win.set_visible(False)
+    app.toggle_runner()
+    return True
+
+
+def step_runner_new(app, win):
+    runner = app.runner
+    if not runner.get_mapped():
+        return False
+    runner._new.set_active(True)
+    check(not runner.continues, '"Nueva" sends it elsewhere')
+    runner.composer.set_text('otra cosa')
+    runner.composer.emit('submit', '')
+    return True
+
+
+def step_runner_new_done(app, win):
+    check(win.conversation is not app.long and [i['text'] for i in items(win, 'user')] == ['otra cosa'],
+          'to a new conversation')
+    win.set_visible(False)
+    win.hidden_at -= 31 * 60
+    app.toggle_runner()
+    check(app.runner.get_visible() and not app.runner._targets.get_reveal_child()
+          and not app.runner.continues, 'long after closing the chat, it only starts new ones')
+    app.toggle_runner()
+    check(not app.runner.get_visible(), 'the shortcut again closes the launcher')
+    app.toggle_runner()
+    app.runner.composer.set_text('a medias')
+    app.runner.open_chat()
+    check(not app.runner.get_visible() and win.get_visible()
+          and win.composer.text == 'a medias', '"Abrir el chat" takes what was written along')
+    win.composer.take()
+    return True
+
+
 STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permission_done, step_reopen,
          step_reopen_done, step_lost_done, step_wide, step_preferences, step_preferences_done,
          step_preferences_applied, step_status, step_effort, step_capture_request, step_math,
@@ -795,11 +894,13 @@ STEPS = [step_capture, step_send, step_capture_done, step_permission, step_permi
          step_picker_screen_done, step_picker_failure, step_picker_failure_done, step_picker_empty,
          step_math_shot, step_math_theme,
          step_idle, step_idle_resumed, step_codex_permission, step_codex_done,
-         step_steps, step_steps_done, step_composer, step_add_menu, step_composer_shot, step_small,
+         step_steps, step_steps_done, step_composer, step_add_menu, step_composer_shot, step_typing,
+         step_small,
          step_media, step_media_done,
          step_rich, step_rich_todo, step_rich_edit, step_rich_picture, step_rich_table, step_rich_done,
          step_retry, step_retry_done, step_queue, step_queue_done, step_search, step_model,
-         step_model_done, step_long, step_long_top, step_long_end]
+         step_model_done, step_long, step_long_top, step_long_end,
+         step_runner_open, step_runner_shown, step_runner_sent, step_runner_new, step_runner_new_done]
 
 
 def runner(app):

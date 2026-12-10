@@ -27,6 +27,10 @@ if [[ -z "${GNOME_AI_LENS_IN_BUS:-}" ]]; then
   ext="$root/data/gnome-shell/extensions/$UUID"
   sed -i 's|const rect = await new SelectArea().selectAsync();|const rect = {x: 100, y: 100, width: 400, height: 300};|' \
       "$ext/capture.js"
+  # Report where the launcher ends up (after any later move by the window manager).
+  # shellcheck disable=SC2016  # JavaScript template, not shell
+  sed -i 's|^    win.make_above();|&\n    const report = () => { const r = win.get_frame_rect(); console.log(`launcher at ${r.x} ${r.y} ${r.width} ${r.height}`); };\n    report();\n    win.connect("position-changed", report);|' \
+      "$ext/runner.js"
   sed "s|@BINDIR@|$root/home/.local/bin|" data/local.arocca.GnomeAILens.desktop.in \
       > "$root/data/applications/local.arocca.GnomeAILens.desktop"
   # shellcheck disable=SC2016  # variables expand in the generated script
@@ -140,7 +144,18 @@ p = GdkPixbuf.Pixbuf.new_from_file(sys.argv[1]); sys.exit((p.get_width(), p.get_
 else
   fail "CaptureScreen returned $screen"
 fi
-kill %1 %2 2>/dev/null || true
+
+# The launcher (a window with the app's id and the launcher's title) goes to the middle.
+python3 tests/window_client.py local.arocca.GnomeAILens "GNOME AI Lens · Lanzador" 640 150 >/dev/null 2>&1 &
+sleep 2
+place=$(grep -o 'launcher at [0-9]* [0-9]* [0-9]* [0-9]*' "$root/shell.log" | tail -1 || true)
+read -r _ _ x y w h <<< "${place:-launcher at}" || true
+if [[ -n $place ]] && (( x == (1280 - w) / 2 && y > 32 && y + h / 2 < 400 )); then
+  pass "centers the launcher, a little above the middle (at $x,$y)"
+else
+  fail "the launcher is not centered: ${place:-not placed}"
+fi
+kill %1 %2 %3 2>/dev/null || true
 
 if grep -qiE "JS ERROR|gnome-ai-lens@arocca.local.*(error|warning)|Gjs-WARNING" "$root/shell.log"; then
   fail "errors in the GNOME Shell log:"; grep -iE "JS ERROR|Gjs-WARNING" "$root/shell.log" | head

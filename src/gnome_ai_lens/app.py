@@ -1,6 +1,7 @@
 """The application: a single background instance that receives captures on the command line.
 
-    gnome-ai-lens [--image PNG [--source "App — Window"]] [--show|--toggle|--new|--background]
+    gnome-ai-lens [--image PNG [--source "App — Window"]]
+                  [--show|--toggle|--runner|--new|--background]
 
 The first run keeps running (it starts with the session, with --background).
 Later runs, such as the ones launched by the extension, forward their arguments and exit.
@@ -23,6 +24,7 @@ from .desktop.capture import (
     shell_capture,
 )
 from .ui.preferences import PreferencesDialog
+from .ui.runner import Runner
 from .ui.window import LensWindow
 
 OPTIONS = [
@@ -30,6 +32,7 @@ OPTIONS = [
     ('source', GLib.OptionArg.STRING, 'De qué app o ventana es la captura', 'TEXTO'),
     ('show', GLib.OptionArg.NONE, 'Mostrar el chat', None),
     ('toggle', GLib.OptionArg.NONE, 'Mostrar u ocultar el chat', None),
+    ('runner', GLib.OptionArg.NONE, 'Abrir el lanzador (o cerrar el chat si está al frente)', None),
     ('new', GLib.OptionArg.NONE, 'Empezar una conversación nueva', None),
     ('background', GLib.OptionArg.NONE, 'Iniciar sin mostrar la ventana', None),
     ('version', GLib.OptionArg.NONE, 'Mostrar la versión', None),
@@ -44,6 +47,8 @@ class LensApp(Adw.Application):
         self.history_dir = history_dir
         self.prestart = prestart
         self.window = None
+        self.runner = None
+        self._capture_to_runner = False  # the capture under way was asked from the launcher
         for name, arg, description, arg_description in OPTIONS:
             self.add_main_option(name, 0, GLib.OptionFlags.NONE, arg, description, arg_description)
 
@@ -93,7 +98,15 @@ class LensApp(Adw.Application):
             path = opts['image']
             if not os.path.isabs(path):
                 path = os.path.join(command_line.get_cwd() or '.', path)
+            if self._capture_to_runner:
+                self._capture_to_runner = False
+                self.runner.add_attachment(path, opts.get('source', ''))
+                self.runner.open()
+                return 0
             window.add_attachment(path, opts.get('source', ''))
+        if opts.get('runner'):
+            self.toggle_runner()
+            return 0
         if opts.get('toggle') and window.is_visible() and window.is_active():
             window.set_visible(False)
         elif not opts.get('background') or opts.get('image') or opts.get('show'):
@@ -101,8 +114,23 @@ class LensApp(Adw.Application):
         return 0
 
     def present(self):
+        if self.runner:
+            self.runner.close()
         self.window.present()
         self.window.focus_input()
+
+    def toggle_runner(self):
+        """The chat shortcut: closes the chat if it is in front, otherwise opens or closes
+        the launcher."""
+        if self.window.is_visible() and self.window.is_active():
+            self.window.set_visible(False)
+            return
+        if self.runner is None:
+            self.runner = Runner(self, self.window)
+        if self.runner.is_visible():
+            self.runner.close()
+        else:
+            self.runner.open()
 
     def show_preferences(self):
         self.present()
@@ -117,11 +145,21 @@ class LensApp(Adw.Application):
         self.send_notification('gnome-ai-lens', notification)
 
     def capture(self):
-        """Hide the chat and request a capture (from the extension or, if missing, the portal)."""
+        """Hide the chat (or the launcher) and request a capture (from the extension or,
+        if missing, the portal); it is attached where it was asked from."""
+        self._capture_to_runner = bool(self.runner and self.runner.is_visible())
+        if self.runner:
+            self.runner.close()
         self.window.set_visible(False)
         bus = self.get_dbus_connection()
 
         def from_portal(path):
+            if self._capture_to_runner:
+                self._capture_to_runner = False
+                if path:
+                    self.runner.add_attachment(path)
+                self.runner.open()
+                return
             if path:
                 self.window.add_attachment(path)
             self.present()
@@ -136,15 +174,18 @@ class LensApp(Adw.Application):
         """The open windows, for the window picker: on_done(windows or None, error)."""
         list_windows(self.get_dbus_connection(), on_done)
 
-    def attach_window(self, value):
-        """Attach a capture of the window with this id (as text), or of the whole screen ('')."""
+    def attach_window(self, value, composer=None):
+        """Attach a capture of the window with this id (as text), or of the whole screen
+        (''), to the chat's composer or the given one (the launcher's)."""
+        composer = composer or self.window.composer
+
         def done(result, error):
             if error:
                 self.window.show_message(f'No se pudo capturar: {error}')
                 return
             path, source = result
-            self.window.add_attachment(path, source)
-            self.window.focus_input()
+            composer.add_attachment(path, source)
+            composer.focus()
 
         bus = self.get_dbus_connection()
         if value:

@@ -7,6 +7,7 @@
 //   capture.js    area selector and capture
 //   windows.js    open windows: list, capture one, capture the whole screen
 //   launcher.js   launches the app with an activation token
+//   runner.js     centers the app's launcher (the chat shortcut)
 //   indicator.js  panel icon and menu
 //
 // The app talks to it over D-Bus (local.arocca.GnomeAILensShell): Capture() for its
@@ -23,6 +24,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {captureArea} from './capture.js';
 import {createIndicator} from './indicator.js';
 import {launch} from './launcher.js';
+import {placeRunner} from './runner.js';
 import {captureScreen, captureWindow, checkCaller, listWindows} from './windows.js';
 
 const BUS_NAME = 'local.arocca.GnomeAILensShell';
@@ -72,7 +74,8 @@ export default class GnomeAILensExtension extends Extension {
         const modes = Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW;
         const flags = Meta.KeyBindingFlags.IGNORE_AUTOREPEAT;
         Main.wm.addKeybinding('capture-shortcut', this._settings, flags, modes, () => this.capture());
-        Main.wm.addKeybinding('chat-shortcut', this._settings, flags, modes, () => launch(['--toggle']));
+        Main.wm.addKeybinding('chat-shortcut', this._settings, flags, modes, () => launch(['--runner']));
+        this._unplaceRunner = placeRunner();
 
         this._dbus = Gio.DBusExportedObject.wrapJSObject(DBUS_IFACE, {
             Capture: () => {
@@ -99,6 +102,8 @@ export default class GnomeAILensExtension extends Extension {
     disable() {
         for (const key of SHORTCUTS)
             Main.wm.removeKeybinding(key);
+        this._unplaceRunner?.();
+        this._unplaceRunner = null;
         if (this._busName) {
             Gio.bus_unown_name(this._busName);
             this._busName = 0;

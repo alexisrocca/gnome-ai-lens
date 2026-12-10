@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+- **Lanzador** (Super+Shift+C): el campo de texto solo, en el centro de la pantalla. Al
+  enviar, abre el chat con la respuesta. Si hay una conversación abierta o cerrada hace
+  menos de 30 minutos, ofrece continuarla o empezar una nueva. Con el chat al frente, el
+  atajo lo oculta, como antes.
+- **Campo de texto:** su altura se recalcula cuando el texto termina de distribuirse en
+  líneas. Antes podía conservar una altura desactualizada, con la primera línea cortada
+  arriba o espacio de más debajo del texto.
 - **Tamaño mínimo:** ningún elemento del chat pide más ancho que la ventana más angosta
   (360 px). Antes, una captura en un mensaje, un pedido de permiso o los botones de un
   gráfico podían exceder ese ancho, y el contenido, incluida la barra de título, se

@@ -499,3 +499,25 @@ levelbar block.usage-critical {
   font-weight: 600;
   color: color-mix(in srgb, currentColor 58%, transparent);
 }
+
+/* The launcher: the window itself is the card, so the composer inside is flat. */
+.runner .composer,
+.runner .composer:focus-within {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.runner .composer textview {
+  font-size: 1.1em;
+}
+
+.runner-target {
+  padding: 4px 10px;
+  min-height: 0;
+  font-weight: normal;
+}
+
+.runner-target:checked {
+  background-color: color-mix(in srgb, var(--accent-color) 14%, transparent);
+  color: var(--accent-color);
+}

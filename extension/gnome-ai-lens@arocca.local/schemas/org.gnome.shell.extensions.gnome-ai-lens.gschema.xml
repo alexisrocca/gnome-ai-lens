@@ -8,7 +8,7 @@
     </key>
     <key name="chat-shortcut" type="as">
       <default><![CDATA[['<Super><Shift>c']]]></default>
-      <summary>Mostrar u ocultar el chat</summary>
+      <summary>Abrir el lanzador (o cerrar el chat si está al frente)</summary>
     </key>
   </schema>
 </schemalist>

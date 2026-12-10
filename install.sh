@@ -210,7 +210,7 @@ install() {
   setsid -f "$PREFIX/bin/gnome-ai-lens" --background >/dev/null 2>&1
   ok "GNOME AI Lens en ejecución en segundo plano"
   echo
-  ok "${bold}Instalación completa.${reset} Super+Shift+A: seleccionar una zona · Super+Shift+C: mostrar el chat"
+  ok "${bold}Instalación completa.${reset} Super+Shift+A: seleccionar una zona · Super+Shift+C: abrir el lanzador"
 }
 
 case "${1:-}" in
