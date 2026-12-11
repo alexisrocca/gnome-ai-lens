@@ -30,7 +30,8 @@ OLDER_BATCH = 40    # items added each time the user reaches the top
 LOAD_MARGIN = 400   # px from the top at which older items are added
 SCROLL_MS = 220     # smooth scroll duration
 FADE_TOP, FADE_BOTTOM = 40, 56  # px over which the content fades out at the edges
-IMMERSIVE_MARGIN = 15  # px at the sides of the chat in the immersive view: the composer's
+IMMERSIVE_MARGIN = 24  # px between the immersive view's edges and its content (the header,
+                       # the composer and the status bar keep the same edges)
 RECENT_COUNT = 3    # recent conversations offered on the start page
 
 

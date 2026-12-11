@@ -149,6 +149,7 @@ fi
 # edge, under the top bar, at the full height of the screen.
 python3 tests/window_client.py local.arocca.GnomeAILens "GNOME AI Lens · Vista inmersiva" 640 150 \
     >/dev/null 2>&1 &
+immersive=$!
 sleep 2
 place=$(grep -o 'immersive at [0-9]* [0-9]* [0-9]* [0-9]*' "$root/shell.log" | tail -1 || true)
 read -r _ _ x y w h <<< "${place:-immersive at}" || true
@@ -157,6 +158,84 @@ if [[ -n $place ]] && (( x + w == 1280 && y > 0 && y < 60 && y + h == 800 )); th
 else
   fail "the immersive view is not docked: ${place:-not placed}"
 fi
+
+# Input as a remote desktop session sends it (Mutter's RemoteDesktop): `escape`, or
+# `click X Y` (the pointer goes there from the bottom-left corner, which has no hot
+# corner by default).
+remote_input() {
+  python3 - "$@" <<'PY'
+import sys, time
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+def call(path, iface, method, params=None):
+    return bus.call_sync('org.gnome.Mutter.RemoteDesktop', path, iface, method, params, None,
+                         Gio.DBusCallFlags.NONE, 5000).unpack()
+session, = call('/org/gnome/Mutter/RemoteDesktop', 'org.gnome.Mutter.RemoteDesktop', 'CreateSession')
+iface = 'org.gnome.Mutter.RemoteDesktop.Session'
+call(session, iface, 'Start')
+if sys.argv[1] == 'escape':
+    for pressed in (True, False):
+        call(session, iface, 'NotifyKeyboardKeysym', GLib.Variant('(ub)', (0xff1b, pressed)))
+else:
+    x, y = float(sys.argv[2]), float(sys.argv[3])
+    for _ in range(4):  # off the top-left hot corner first, should it be there
+        call(session, iface, 'NotifyPointerMotionRelative', GLib.Variant('(dd)', (60, 60)))
+    for _ in range(30):
+        call(session, iface, 'NotifyPointerMotionRelative', GLib.Variant('(dd)', (-100, 100)))
+    time.sleep(0.2)
+    for _ in range(20):
+        call(session, iface, 'NotifyPointerMotionRelative', GLib.Variant('(dd)', (x / 20, (y - 799) / 20)))
+        time.sleep(0.01)
+    time.sleep(0.2)
+    for pressed in (True, False):
+        call(session, iface, 'NotifyPointerButton', GLib.Variant('(ib)', (272, pressed)))  # BTN_LEFT
+        time.sleep(0.05)
+time.sleep(0.3)
+call(session, iface, 'Stop')
+PY
+}
+# A press outside the view closes it, one on it does not (the overview, which takes
+# presses for itself, goes first).
+remote_input escape 2>"$root/input.err" || fail "could not send input: $(tail -1 "$root/input.err")"
+sleep 0.5
+remote_input click 1000 400
+sleep 0.5
+if kill -0 "$immersive" 2>/dev/null; then
+  pass "a press on the immersive view leaves it open"
+else
+  fail "a press on the immersive view closed it"
+fi
+remote_input click 100 400
+for _ in $(seq 8); do kill -0 "$immersive" 2>/dev/null || break; sleep 0.25; done
+if kill -0 "$immersive" 2>/dev/null; then
+  fail "a press outside the immersive view did not close it"
+else
+  pass "a press outside the immersive view closes it"
+fi
+# On another window (a maximized one, under the view): it takes the focus, and the
+# view closes.
+python3 tests/window_client.py local.arocca.Other "Other window" 300 300 maximized \
+    >/dev/null 2>&1 &
+other=$!
+sleep 1
+python3 tests/window_client.py local.arocca.GnomeAILens "GNOME AI Lens · Vista inmersiva" 640 150 \
+    >/dev/null 2>&1 &
+immersive=$!
+sleep 2
+remote_input click 1000 400  # the view takes the focus
+sleep 0.5
+if kill -0 "$immersive" 2>/dev/null; then
+  remote_input click 100 400
+  for _ in $(seq 8); do kill -0 "$immersive" 2>/dev/null || break; sleep 0.25; done
+  if kill -0 "$immersive" 2>/dev/null; then
+    fail "a press on another window did not close the immersive view"
+  else
+    pass "a press on another window closes it too"
+  fi
+else
+  fail "the immersive view closed before a press outside it"
+fi
+kill "$other" "$immersive" 2>/dev/null || true
 kill %2 %3 %4 2>/dev/null || true  # the test windows (%1 is GNOME Shell)
 
 # The bottom-right corner: pushing the pointer against it opens the immersive view, as

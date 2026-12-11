@@ -13,7 +13,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from ..config import save_config
 from ..conversation import Conversation, ConversationController, History
-from .chat_view import RECENT_COUNT, ChatView, widget_for_item
+from .chat_view import IMMERSIVE_MARGIN, RECENT_COUNT, ChatView, widget_for_item
 from .composer import Composer, clean_pasted
 from .history_panel import HistoryPanel
 from .status_bar import StatusBar
@@ -23,6 +23,7 @@ from .window_picker import WindowPicker
 APP_TITLE = 'GNOME AI Lens'
 MIN_WIDTH, MIN_HEIGHT = 360, 420
 CONTENT_WIDTH = 760   # the chat column, the composer and the status bar line up
+BAR_INSET = 3         # px the bottom bar's content is inset from its edges (libadwaita)
 COMPACT_WIDTH = 480   # below this, the status bar shortens its labels
 SHORT_HEIGHT = 560    # below this, the composer grows less
 
@@ -251,6 +252,7 @@ class LensWindow(Adw.ApplicationWindow):
         self._immersive_title.set_visible(True)
         self._header.add_css_class('immersive-header')
         self.status_bar.set_property('minimal', True)
+        self._set_edges(IMMERSIVE_MARGIN - BAR_INSET, 16)
         self.chat.set_recent(self.history_panel.recent(RECENT_COUNT))
         self.chat.set_immersive(True)
         # Conversations come and go at once there (the view pops their bubbles in).
@@ -273,9 +275,20 @@ class LensWindow(Adw.ApplicationWindow):
         self._immersive_title.set_visible(False)
         self._header.remove_css_class('immersive-header')
         self.status_bar.set_property('minimal', False)
+        self._set_edges(None, None)
         self.chat.set_immersive(False)
         self.chat.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.chat.stay_at_end()
+
+    def _set_edges(self, side, bottom):
+        """The composer's and the status bar's margins (None: the window's)."""
+        for widget, default in ((self.composer, 12), (self.status_bar, 14)):
+            widget.set_margin_start(default if side is None else side)
+            widget.set_margin_end(default if side is None else side)
+        self.status_bar.set_margin_bottom(6 if bottom is None else bottom)
+        # Apart from the composer: under the immersive view's taller one it read as
+        # part of it.
+        self.status_bar.set_margin_top(0 if bottom is None else 8)
 
     @property
     def history_shown(self):

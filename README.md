@@ -55,7 +55,8 @@ empezar (marcar una zona, con su atajo; una ventana; archivos) y las últimas
 conversaciones, para retomarlas. No se puede arrastrar, maximizar ni acoplar como una
 ventana: siempre vuelve al borde. Si hay una conversación
 abierta, o cerrada hace menos de 30 minutos, la continúa; en caso contrario, empieza una
-nueva. Esc, un clic sobre el degradado o el mismo atajo la cierran, y el botón
+nueva. Esc, un clic fuera del chat (sobre el degradado, el escritorio, la barra superior u
+otra ventana) o el mismo atajo la cierran, y el botón
 *Abrir en una ventana* pasa el chat a la ventana habitual.
 
 - Es posible adjuntar varias capturas antes de enviar, arrastrar imágenes a la ventana o

@@ -18,6 +18,11 @@
     una zona, con su atajo; una ventana; archivos) y las últimas tres conversaciones.
   - El campo de texto muestra un anillo del color de acento al escribir, y en el
     degradado dos velos suaves dan base al encabezado y al campo sobre fondos claros.
+  - Más margen entre el contenido y los bordes de la pantalla (24 px).
+- **Clic fuera de la vista inmersiva:** la cierra también cuando es sobre el escritorio, la
+  barra superior u otra ventana, más allá del ancho de la vista. Antes solo la cerraba un
+  clic sobre su propio degradado. Un diálogo de la vista (el selector de archivos) no la
+  cierra.
 - **Títulos breves:** después de la primera respuesta, el asistente escribe un título corto
   para la conversación, con una consulta aparte sin herramientas ni historial (el modelo
   más chico en Claude; esfuerzo bajo en ChatGPT). Se desactiva en Preferencias → Historial.

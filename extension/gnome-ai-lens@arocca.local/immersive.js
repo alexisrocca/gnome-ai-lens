@@ -11,7 +11,10 @@
 // does: the effect is GNOME Shell's own, retargeted, so it ends as it would). The blur
 // behind the chat is the app's own (CSS backdrop-filter, which GTK asks the compositor
 // for). It is not a window to move nor to resize: whatever moves it, resizes it,
-// maximizes or tiles it (a drag, a keyboard shortcut…), it goes back.
+// maximizes or tiles it (a drag, a keyboard shortcut…), it goes back. A press outside
+// it closes it, as one on its shade does in the app: on the desktop or the top bar
+// (GNOME Shell sees it), or on another window (which then takes the focus: presses on
+// windows go straight to them).
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
@@ -231,6 +234,66 @@ function follow(win, grabbed) {
 }
 
 /**
+ * Whether a press at (x, y) is on a window of the view's own: one shown for it, such
+ * as the file chooser of the portal (transient for it).
+ *
+ * @param {Meta.Window} view - The immersive view.
+ * @param {number} x - Stage coordinates of the press.
+ * @param {number} y - Stage coordinates of the press.
+ * @returns {boolean}
+ */
+function onItsWindows(view, x, y) {
+    const under = global.get_window_actors().reverse().map(actor => actor.meta_window)
+        .find(win => win.showing_on_its_workspace() && contains(win.get_frame_rect(), x, y));
+    return Boolean(under) && under.find_root_ancestor() === view;
+}
+
+function contains(rect, x, y) {
+    return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+}
+
+/**
+ * Close the view on a press outside it. The press still goes where it was made. Not
+ * while GNOME Shell shows something modal (the overview, a capture), which takes the
+ * press for itself. A press on another window reaches the window without passing
+ * through GNOME Shell, but gives it the focus: the view closes when the focus goes to
+ * a window that is not its own (a dialog shown for it, such as the portal's file
+ * chooser, is).
+ *
+ * @param {Map<Meta.Window, number[]>} followed - The app's windows.
+ * @returns {Function} Stops doing it.
+ */
+function closeOnPressOutside(followed) {
+    const views = () => [...followed.keys()].filter(win => isImmersive(win) &&
+        win.showing_on_its_workspace());
+    const focused = global.display.connect('notify::focus-window', () => {
+        const focus = global.display.focus_window;
+        if (!focus)
+            return;  // GNOME Shell's own (the overview, a capture…)
+        for (const view of views()) {
+            if (focus.find_root_ancestor() !== view)
+                view.delete(global.get_current_time());
+        }
+    });
+    const pressed = global.stage.connect('captured-event', (_stage, event) => {
+        const type = event.type();
+        if ((type !== Clutter.EventType.BUTTON_PRESS && type !== Clutter.EventType.TOUCH_BEGIN) ||
+            Main.modalCount > 0)
+            return Clutter.EVENT_PROPAGATE;
+        const [x, y] = event.get_coords();
+        for (const view of views()) {
+            if (!contains(view.get_frame_rect(), x, y) && !onItsWindows(view, x, y))
+                view.delete(event.get_time());
+        }
+        return Clutter.EVENT_PROPAGATE;
+    });
+    return () => {
+        global.display.disconnect(focused);
+        global.stage.disconnect(pressed);
+    };
+}
+
+/**
  * Dock the immersive view each time it appears, and draw its way in and out.
  *
  * @returns {{settle: Function, stop: Function}} settle() ends a way out under way at
@@ -261,6 +324,7 @@ export function placeImmersive() {
         leaving.add(actor);
         actor.connect('destroy', () => leaving.delete(actor));
     });
+    const outside = closeOnPressOutside(followed);
     const grabbed = new Set();
     const grabbing = display.connect('grab-op-begin', (_display, win) => {
         if (win)
@@ -280,6 +344,7 @@ export function placeImmersive() {
             display.disconnect(moved);
             global.window_manager.disconnect(mapped);
             global.window_manager.disconnect(destroyed);
+            outside();
             [...followed.keys()].forEach(forget);
         },
     };

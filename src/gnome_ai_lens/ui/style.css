@@ -684,8 +684,9 @@ window.immersive bottom-sheet > dimming {
 
 /* Its title and buttons start and end where the bubbles and the composer do. */
 .immersive-content headerbar.immersive-header {
-  padding-left: 9px;
-  padding-right: 9px;
+  margin-top: 6px;
+  padding-left: 18px;
+  padding-right: 18px;
 }
 
 /* Back to the end: a light pill at the side, over the faded edge (chat_view.py). */

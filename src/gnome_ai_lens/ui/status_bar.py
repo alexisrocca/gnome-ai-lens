@@ -253,8 +253,6 @@ class StatusBar(Gtk.Box):
             label = provider.name if self.compact or not name else f'{provider.name} · {name}'
         self._provider_button.set_label(label)
         self._effort_button.set_visible(not self.minimal)
-        for side in ('margin-start', 'margin-end'):  # the composer's edges
-            self.set_property(side, 12 if self.minimal else 14)
         self._close_hint.set_visible(self.minimal)
         self._provider_button.set_tooltip_text(
             f'Asistente, modelo y esfuerzo. {AGENT_TOOLTIP}' if self.minimal else AGENT_TOOLTIP)
