@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.9.0
 
 - **Vista inmersiva más pulida:**
   - El contenido se desvanece al pasar por debajo del encabezado y por encima del campo de
@@ -32,21 +32,18 @@
 - **Campo de texto:** el texto de ejemplo es más corto, la pista indica que **/** muestra
   las acciones y un botón junto al **+** marca una zona de la pantalla. La hora de cada
   mensaje propio va debajo del globo.
-
 - **Animaciones de la vista inmersiva, en cascada:** la vista entra con una curva que
   llega rápido y se asienta despacio, y el contenido llega detrás, escalonado: el campo de
   texto, los globos desde el último hacia arriba y el encabezado, cada uno con un
   desplazamiento propio y sin cambiar de tamaño (antes, los globos aparecían con un
   pequeño rebote de escala que desenfocaba el texto). Al cerrarse, primero se retira el
   contenido y luego la vista sale por el borde.
-
 - **Captura en la vista inmersiva:** una captura hecha con Super+Shift+A (o desde el
   ícono del panel) se adjunta en la vista inmersiva, salvo que el chat ya esté abierto en
   su ventana. Una captura pedida desde el chat vuelve, como antes, adonde se pidió.
 - **Encabezado de la vista inmersiva:** sin el botón de cerrar ni el menú; solo quedan
   nueva conversación, historial y *Abrir en una ventana*. La vista se cierra con Esc, con
   un clic fuera del chat o con el mismo atajo, y el menú está en la ventana.
-
 - **Esquina activa:** llevar el puntero a la esquina inferior derecha de la pantalla y
   empujarlo contra ella abre la vista inmersiva, como la esquina superior izquierda abre
   la vista de actividades. Funciona como la esquina de GNOME Shell (con barreras de
