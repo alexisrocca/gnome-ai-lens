@@ -48,7 +48,9 @@ class LensApp(Adw.Application):
         self.prestart = prestart
         self.window = None
         self.immersive = None
-        self._capture_to_immersive = False  # the capture under way was asked from the immersive view
+        # Where a capture asked from the chat goes back to: 'window', 'immersive' or None
+        # (none under way: one from the shortcut goes to the immersive view).
+        self._capture_back = None
         for name, arg, description, arg_description in OPTIONS:
             self.add_main_option(name, 0, GLib.OptionFlags.NONE, arg, description, arg_description)
 
@@ -98,10 +100,7 @@ class LensApp(Adw.Application):
             path = opts['image']
             if not os.path.isabs(path):
                 path = os.path.join(command_line.get_cwd() or '.', path)
-            window.add_attachment(path, opts.get('source', ''))
-            if self._capture_to_immersive:
-                self._capture_to_immersive = False
-                self.immersive.open()
+            if self.attach_capture(path, opts.get('source', '')) == 'immersive':
                 return 0
         if opts.get('immersive'):
             self.toggle_immersive()
@@ -111,6 +110,23 @@ class LensApp(Adw.Application):
         elif not opts.get('background') or opts.get('image') or opts.get('show'):
             self.present()
         return 0
+
+    def attach_capture(self, path, source=''):
+        """Attach a capture and show the chat: where the capture was asked from, or, from
+        the shortcut (or the panel), the immersive view, unless the chat is already open in
+        its window. Returns where: 'window' (to be presented) or 'immersive'."""
+        self.window.add_attachment(path, source)
+        back = self._capture_back or ('window' if self.window.get_visible() else 'immersive')
+        self._capture_back = None
+        if back == 'immersive':
+            self.immersive_view.open()
+        return back
+
+    @property
+    def immersive_view(self):
+        if self.immersive is None:
+            self.immersive = ImmersiveView(self, self.window)
+        return self.immersive
 
     @property
     def immersive_shown(self):
@@ -126,9 +142,7 @@ class LensApp(Adw.Application):
     def toggle_immersive(self):
         """The chat shortcut: closes the chat or the immersive view if in front, focuses
         the immersive view if open behind, and otherwise opens it."""
-        if self.immersive is None:
-            self.immersive = ImmersiveView(self, self.window)
-        view = self.immersive
+        view = self.immersive_view
         if view.get_visible():
             if view.is_active():
                 view.close()
@@ -156,7 +170,7 @@ class LensApp(Adw.Application):
     def capture(self):
         """Hide the chat (or the immersive view) and request a capture (from the extension
         or, if missing, the portal); then the chat comes back where it was."""
-        self._capture_to_immersive = self.immersive_shown
+        self._capture_back = 'immersive' if self.immersive_shown else 'window'
         if self.immersive_shown:
             self.immersive.set_visible(False)
         self.window.set_visible(False)
@@ -165,9 +179,9 @@ class LensApp(Adw.Application):
         def from_portal(path):
             if path:
                 self.window.add_attachment(path)
-            if self._capture_to_immersive:
-                self._capture_to_immersive = False
-                self.immersive.open()
+            back, self._capture_back = self._capture_back, None
+            if back == 'immersive':
+                self.immersive_view.open()
             else:
                 self.present()
 

@@ -24,7 +24,7 @@ API: utiliza el plan contratado de Claude o de ChatGPT.
 
 | Atajo global | Acción |
 |---|---|
-| Super+Shift+A | Seleccionar una zona. Arrastrar define un rectángulo; un clic envía la ventana completa. Esc cancela. |
+| Super+Shift+A | Seleccionar una zona. Arrastrar define un rectángulo; un clic envía la ventana completa. Esc cancela. La captura se adjunta en la vista inmersiva, salvo que el chat ya esté abierto en su ventana. |
 | Super+Shift+C | Abrir la vista inmersiva: el chat en el borde derecho de la pantalla. Si el chat está al frente, lo oculta. |
 
 El ícono del panel ofrece las mismas acciones y la opción de iniciar una conversación nueva.
@@ -39,9 +39,10 @@ con cada parte de la conversación en un globo. Su estilo se elige en Preferenci
 Apariencia: un panel esmerilado que desenfoca lo que queda detrás (en GNOME 51 o
 posterior) o un degradado que se oscurece hacia el borde, sin desenfoque. Su ancho se adapta al ancho lógico de la
 pantalla, de modo que en pantallas chicas o con escalado no cubre la mayor parte. Entra deslizándose desde fuera del borde y sale de la misma forma (el degradado, en
-cambio, aparece con un fundido en su lugar), mientras los globos aparecen uno tras otro desde el último mensaje, y ofrece las mismas funciones que la ventana: historial (que se
-abre desde la derecha, también en globos), búsqueda, menú, adjuntos, permisos, modelo y
-esfuerzo. No se puede arrastrar, maximizar ni acoplar como una ventana: siempre vuelve al
+cambio, aparece con un fundido en su lugar), mientras los globos aparecen uno tras otro desde el último mensaje, y ofrece las funciones de la ventana: historial (que se
+abre desde la derecha, también en globos), búsqueda, adjuntos, permisos, modelo y
+esfuerzo. Su encabezado solo tiene los botones de nueva conversación, historial y *Abrir
+en una ventana*; el menú (exportar, Preferencias, salir) está en la ventana. No se puede arrastrar, maximizar ni acoplar como una ventana: siempre vuelve al
 borde. Si hay una conversación
 abierta, o cerrada hace menos de 30 minutos, la continúa; en caso contrario, empieza una
 nueva. Esc, un clic sobre el degradado o el mismo atajo la cierran, y el botón

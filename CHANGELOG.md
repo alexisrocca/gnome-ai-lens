@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+- **Captura en la vista inmersiva:** una captura hecha con Super+Shift+A (o desde el
+  ícono del panel) se adjunta en la vista inmersiva, salvo que el chat ya esté abierto en
+  su ventana. Una captura pedida desde el chat vuelve, como antes, adonde se pidió.
+- **Encabezado de la vista inmersiva:** sin el botón de cerrar ni el menú; solo quedan
+  nueva conversación, historial y *Abrir en una ventana*. La vista se cierra con Esc, con
+  un clic fuera del chat o con el mismo atajo, y el menú está en la ventana.
+
 - **Esquina inferior derecha:** llevar el puntero a la esquina inferior derecha de la
   pantalla y empujarlo contra ella abre la vista inmersiva, como la esquina superior
   izquierda abre la vista de actividades. Funciona como la esquina de GNOME Shell (con

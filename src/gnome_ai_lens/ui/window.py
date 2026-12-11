@@ -97,8 +97,10 @@ class LensWindow(Adw.ApplicationWindow):
         menu.append('Exportar a Markdown…', 'win.export')
         menu.append('Preferencias', 'app.preferences')
         menu.append('Salir', 'app.quit')
-        header.pack_end(Gtk.MenuButton(icon_name='open-menu-symbolic', menu_model=menu,
-                                       tooltip_text='Menú'))
+        # Not in the immersive view: everything in it is in the window too.
+        self._menu_button = Gtk.MenuButton(icon_name='open-menu-symbolic', menu_model=menu,
+                                           tooltip_text='Menú')
+        header.pack_end(self._menu_button)
         # Only in the immersive view: back to the window.
         self._to_window = Gtk.Button(icon_name='adw-external-link-symbolic', action_name='app.show',
                                      tooltip_text='Abrir en una ventana', visible=False)
@@ -227,8 +229,11 @@ class LensWindow(Adw.ApplicationWindow):
         for button in (self._sidebar_button, self._new_button):  # on the edge's side
             self._header.remove(button)
             self._header.pack_end(button)
-        self._header.set_decoration_layout(':close')
-        self.history_panel.header.set_decoration_layout(':close')  # not a window of its own
+        # Only the way back to the window: no close button nor menu (Esc, a click
+        # outside or the shortcut close it; the menu is in the window).
+        self._header.set_decoration_layout('')
+        self._menu_button.set_visible(False)
+        self.history_panel.header.set_decoration_layout('')  # not a window of its own
         self._to_window.set_visible(True)
         # Conversations come and go at once there (the view pops their bubbles in).
         self.chat.set_transition_type(Gtk.StackTransitionType.NONE)
@@ -243,6 +248,7 @@ class LensWindow(Adw.ApplicationWindow):
             self._header.remove(button)
             self._header.pack_start(button)
         self._header.set_decoration_layout(None)
+        self._menu_button.set_visible(True)
         self.history_panel.header.set_decoration_layout(None)
         self._to_window.set_visible(False)
         self.chat.set_transition_type(Gtk.StackTransitionType.CROSSFADE)

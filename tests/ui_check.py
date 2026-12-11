@@ -857,14 +857,17 @@ def step_immersive_shown(app, win):
     from gnome_ai_lens.ui.immersive import drags_window
     check(drags_window(win._title) and not drags_window(win._sidebar_button),
           'its header does not drag the window, its buttons still work')
+    check(win._header.get_decoration_layout() == '' and not win._menu_button.get_visible()
+          and win._to_window.get_visible(),
+          'its header has no close button nor menu, only the way back to the window')
     check(win._split.get_sidebar_position() == Gtk.PackType.END
           and win._sidebar_button.compute_point(view, Graphene.Point())[1].x > view.get_width() / 2,
           'the history and its button are on the right')
     win.toggle_history()
     check(win._split.get_show_sidebar() and win.history_panel.first_rows(1)
           and win.history_panel.first_rows(1)[0].has_css_class('pop'), 'and it pops its conversations in')
-    check(win.history_panel.header.get_decoration_layout() == ':close',
-          'its header only closes the view')
+    check(win.history_panel.header.get_decoration_layout() == '',
+          'its header has no window buttons')
     win.toggle_history()
     win.open_conversation(app.second)
     check(win.chat.get_transition_type() == Gtk.StackTransitionType.NONE
@@ -943,6 +946,7 @@ def step_immersive_closed(app, win):
     check(win.chat.get_root() is win and not win.get_visible()
           and win._split.get_sidebar_position() == Gtk.PackType.START
           and win.history_panel.header.get_decoration_layout() is None
+          and win._header.get_decoration_layout() is None and win._menu_button.get_visible()
           and win.chat.get_transition_type() == Gtk.StackTransitionType.CROSSFADE,
           'then the window gets the chat back, as it was')
     win.hidden_at -= 31 * 60
@@ -959,6 +963,15 @@ def step_immersive_new(app, win):
     app.present()
     check(not view.get_visible() and win.get_visible() and win.chat.get_root() is win,
           '"Abrir en una ventana" moves the chat to the window at once')
+    check(app.attach_capture(str(SHOT)) == 'window' and win.chat.get_root() is win,
+          'a capture from the shortcut goes to the chat already open in its window')
+    win.composer.take()
+    win.set_visible(False)
+    check(app.attach_capture(str(SHOT)) == 'immersive' and view.get_visible()
+          and win.chat.get_root() is view and win.composer.has_attachments,
+          'and otherwise to the immersive view, attached')
+    win.composer.take()
+    app.present()
     return True
 
 
