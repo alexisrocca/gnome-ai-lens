@@ -48,6 +48,7 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `codex/protocol.py` | Funciones puras: mensajes JSON-RPC de Codex y su traducción a eventos de Claude Code (respuestas, razonamiento, herramientas, plan como lista de tareas, permisos, modelos, contexto y límites). |
 | `codex/session.py` | `CodexSession`, subclase de `ClaudeSession`: reutiliza el manejo del proceso, abre el *thread* con el primer mensaje y emite los eventos que espera el controlador. |
 | `conversation/providers.py` | Los asistentes disponibles (Claude y ChatGPT): nombre, programa, sesión, niveles de esfuerzo y textos. |
+| `conversation/titles.py` | Títulos breves: después de la primera respuesta, una consulta aparte al mismo asistente (`claude -p` sin herramientas ni sesión guardada, o `codex exec` efímero y de solo lectura), en un directorio vacío. |
 | `conversation/history.py` | `Conversation` y `History`: un JSON y una carpeta de capturas por conversación, títulos y transcripción. |
 | `conversation/controller.py` | `ConversationController`: construye los mensajes, interpreta cada evento, guarda el historial e indica a la vista qué mostrar mediante `ConversationView`. |
 | `rendering/markdown.py` | Conversión de Markdown en bloques (texto, código, fórmula, gráfico, imagen) y markup de Pango. |
@@ -58,11 +59,11 @@ app.py         Adw.Application: línea de comandos y acciones; ensambla el conju
 | `desktop/shortcuts.py` | Acceso a los atajos globales, almacenados en el schema de la extensión. |
 | `desktop/images.py` | Lectura y reducción de capturas, y texto que recibe el asistente por cada archivo adjunto. |
 | `ui/window.py` | Construcción de la ventana e implementación de `ConversationView`. |
-| `ui/chat_view.py` · `composer.py` · `history_panel.py` · `preferences.py` | Componentes de la ventana. |
+| `ui/chat_view.py` · `composer.py` · `history_panel.py` · `preferences.py` | Componentes de la ventana. `ChatView.set_immersive()` le da al chat el aspecto de la vista inmersiva: el contenido se desvanece en los bordes (`FadeEdges`, una máscara con `Gtk.Snapshot.push_mask`), el botón para ir al final es una pastilla y una conversación vacía muestra una página de inicio con acciones y conversaciones recientes. |
 | `ui/commands.py` · `ui/spelling.py` | Comandos «/» del campo de texto (sin GTK) y campo con corrección ortográfica opcional. |
 | `ui/window_picker.py` | Lista de ventanas abiertas para adjuntar una como contexto. |
 | `ui/immersive.py` | Vista inmersiva: una ventana transparente con un degradado, abierta por el atajo del chat. No duplica el chat: `LensWindow.lend_content()` le presta el contenido completo de la ventana mientras está abierta, y `take_content_back()` lo devuelve. |
-| `ui/status_bar.py` | Barra inferior: selectores de asistente y de esfuerzo, anillo de contexto y detalle de los límites de uso. |
+| `ui/status_bar.py` | Barra inferior: selectores de asistente y de esfuerzo, anillo de contexto y detalle de los límites de uso. En la vista inmersiva (`minimal`), un solo selector, el uso en números solo cerca de un límite y la pista de Esc. |
 | `ui/formatting.py` | Textos de presentación sin GTK (fechas, tokens, porcentajes, niveles de esfuerzo). |
 | `ui/widgets/` | Un widget por archivo: mensajes y avisos, fórmulas, gráficos e imágenes (`media.py`), pasos agrupados (`steps.py`), razonamiento (`thinking.py`), lista de tareas (`tasks.py`), tablas (`table.py`), permisos y adjuntos. `common.py` reúne el código resaltado (GtkSourceView, opcional) y los diffs. |
 

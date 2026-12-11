@@ -9,11 +9,11 @@ import shutil
 import time
 from pathlib import Path
 
-from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from ..config import save_config
 from ..conversation import Conversation, ConversationController, History
-from .chat_view import ChatView, widget_for_item
+from .chat_view import RECENT_COUNT, ChatView, widget_for_item
 from .composer import Composer, clean_pasted
 from .history_panel import HistoryPanel
 from .status_bar import StatusBar
@@ -53,6 +53,7 @@ class LensWindow(Adw.ApplicationWindow):
         self._models = {}          # provider id -> [(id, name)] as the agent reported them
 
         self.chat = ChatView()
+        self.chat.connect('open', lambda c, conv: self.open_conversation(conv))
         self.window_picker = WindowPicker()
         self.window_picker.connect('refresh', lambda p: app.list_windows(self._on_windows))
         self.window_picker.connect('picked', lambda p, value: app.attach_window(value))
@@ -84,6 +85,11 @@ class LensWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         self._title = Adw.WindowTitle(title=APP_TITLE)
         header.set_title_widget(self._title)
+        # In the immersive view the title goes on the left, in the chat's column, and
+        # there is none for an empty conversation.
+        self._immersive_title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END,
+                                          visible=False, css_classes=['immersive-title'])
+        header.pack_start(self._immersive_title)
         self._sidebar_button = sidebar_button = Gtk.ToggleButton(icon_name='sidebar-show-symbolic',
                                                                  tooltip_text='Historial (F9)')
         header.pack_start(sidebar_button)
@@ -186,7 +192,9 @@ class LensWindow(Adw.ApplicationWindow):
         self.add_action(edit)
         for name, callback in [('retry', lambda *a: self.retry()),
                                ('search', lambda *a: self.open_search()),
-                               ('export', lambda *a: self.export_conversation())]:
+                               ('export', lambda *a: self.export_conversation()),
+                               ('pick-window', lambda *a: self.composer.show_window_picker()),
+                               ('attach-files', lambda *a: self.composer.choose_files())]:
             action = Gio.SimpleAction.new(name, None)
             action.connect('activate', callback)
             self.add_action(action)
@@ -239,6 +247,12 @@ class LensWindow(Adw.ApplicationWindow):
         self._menu_button.set_visible(False)
         self.history_panel.header.set_decoration_layout('')  # not a window of its own
         self._to_window.set_visible(True)
+        self._title.set_visible(False)
+        self._immersive_title.set_visible(True)
+        self._header.add_css_class('immersive-header')
+        self.status_bar.set_property('minimal', True)
+        self.chat.set_recent(self.history_panel.recent(RECENT_COUNT))
+        self.chat.set_immersive(True)
         # Conversations come and go at once there (the view pops their bubbles in).
         self.chat.set_transition_type(Gtk.StackTransitionType.NONE)
         self.chat.stay_at_end()  # it reflows to the view's width: no scrolling to be seen
@@ -255,6 +269,11 @@ class LensWindow(Adw.ApplicationWindow):
         self._menu_button.set_visible(True)
         self.history_panel.header.set_decoration_layout(None)
         self._to_window.set_visible(False)
+        self._title.set_visible(True)
+        self._immersive_title.set_visible(False)
+        self._header.remove_css_class('immersive-header')
+        self.status_bar.set_property('minimal', False)
+        self.chat.set_immersive(False)
         self.chat.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.chat.stay_at_end()
 
@@ -532,10 +551,12 @@ class LensWindow(Adw.ApplicationWindow):
         if self._search_bar.get_search_mode():
             self.close_search()
         self._cards.clear()
+        if not conversation.items:
+            self.chat.set_recent(self.history_panel.recent(RECENT_COUNT))
         self.chat.show_items(conversation.items, conversation.media_dir)
         for callback in self._conversation_shown:
             callback()
-        self._title.set_title(conversation.title or APP_TITLE)
+        self._show_title(conversation)
         if conversation.items:
             self.history_panel.select(conversation)
         else:
@@ -568,9 +589,9 @@ class LensWindow(Adw.ApplicationWindow):
         if self._thinking:
             self._thinking.append_text(chunk)
 
-    def end_thinking(self):
+    def end_thinking(self, seconds=None):
         if self._thinking:
-            self._thinking.finish()
+            self._thinking.finish(seconds)
             self._thinking = None
 
     def add_tool(self, tool_id, name, tool_input):
@@ -606,7 +627,12 @@ class LensWindow(Adw.ApplicationWindow):
 
     def conversation_changed(self, conversation):
         self.history_panel.touch(conversation)
+        self._show_title(conversation)
+
+    def _show_title(self, conversation):
         self._title.set_title(conversation.title or APP_TITLE)
+        self._immersive_title.set_label(conversation.title or '')
+        self._immersive_title.set_tooltip_text(conversation.title or None)
 
     def notify(self, title, body):
         self.get_application().notify_if_hidden(title, body)

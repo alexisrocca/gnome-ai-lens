@@ -29,6 +29,7 @@ from ..desktop.images import file_block, image_png, is_image
 from . import providers
 from .history import Conversation, History, conversation_title
 from .providers import Provider
+from .titles import Namer, suggest
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ class ConversationView(Protocol):
 
     def begin_thinking(self) -> None: ...
     def append_thinking(self, chunk: str) -> None: ...
-    def end_thinking(self) -> None: ...
+    def end_thinking(self, seconds: int | None = None) -> None: ...
 
     def add_tool(self, tool_id: str, name: str, tool_input: dict) -> None: ...
     def finish_tool(self, tool_id: str, output: str, error: bool, images: list) -> None: ...
@@ -95,11 +96,12 @@ class ConversationView(Protocol):
 
 class ConversationController:
     def __init__(self, config: dict, history: History, view: ConversationView,
-                 session_factory: SessionFactory = start_session):
+                 session_factory: SessionFactory = start_session, namer: Namer = suggest):
         self.config = config
         self.history = history
         self.view = view
         self._session_factory = session_factory
+        self._namer = namer
         self._sessions: dict[str, ClaudeSession] = {}   # provider id -> its session
         self._limits: dict[str, list[UsageLimit]] = {}  # account-wide: kept across conversations
         self.conversation = history.new(self.default_provider.id)
@@ -110,6 +112,7 @@ class ConversationController:
         self._interrupted = False
         self._reply: str | None = None           # reply currently arriving
         self._thinking: str | None = None        # reasoning currently arriving
+        self._thinking_since = 0.0               # when it began (monotonic)
         self._tools: dict[str, dict] = {}         # tool_use_id -> stored item
         self._running_tools: set[str] = set()
         self._permissions: dict[str, tuple[dict, dict]] = {}  # request_id -> (item, request)
@@ -340,9 +343,10 @@ class ConversationController:
         if self._thinking is None:
             return
         text, self._thinking = self._thinking, None
-        self.view.end_thinking()
+        seconds = round(time.monotonic() - self._thinking_since)
+        self.view.end_thinking(seconds)
         if text.strip():
-            self.conversation.add({'kind': 'thinking', 'text': text})
+            self.conversation.add({'kind': 'thinking', 'text': text, 'seconds': seconds})
 
     def model_name(self) -> str:
         """The model answering: its name, or the agent's name for its default model."""
@@ -429,6 +433,7 @@ class ConversationController:
                 self._finish_reply()
                 self._finish_thinking()
                 self._thinking = ''
+                self._thinking_since = time.monotonic()
                 self.view.begin_thinking()
                 self._status('Pensando…')
             elif block.get('type') == 'text':
@@ -530,9 +535,29 @@ class ConversationController:
             self._push({'kind': 'error', 'text': detail})
         self._set_busy(False)
         self.view.conversation_changed(self.conversation)
+        self._name(self.conversation)
         last = self.conversation.items[-1] if self.conversation.items else {}
         summary = last.get('text', '').strip()[:160] if last.get('kind') == 'assistant' else ''
         self.view.notify(f'{self.provider.name} respondió', summary or 'Listo.')
+
+    def _name(self, conv: Conversation) -> None:
+        """After the first reply, ask the agent for a short title (config 'smart_titles').
+        Until it comes, and if it does not, the title is the first message."""
+        users = [item for item in conv.items if item.get('kind') == 'user']
+        replies = [item['text'] for item in conv.items if item.get('kind') == 'assistant']
+        if not self.config.get('smart_titles') or len(users) != 1 or len(replies) != 1:
+            return
+        first_title = conv.title
+
+        def named(title: str) -> None:
+            if conv.title != first_title or not conv.path.exists():
+                return  # renamed meanwhile, or deleted
+            conv.title = title
+            conv.save(touch=False)
+            if conv is self.conversation:
+                self.view.conversation_changed(conv)
+
+        self._namer(conv.provider, users[0].get('text', ''), replies[0], named)
 
     def _on_exit(self, event: dict) -> None:
         self._finish_reply()

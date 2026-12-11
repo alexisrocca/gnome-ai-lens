@@ -8,10 +8,10 @@ A conversation just shown opens at its end, with no scrolling to be seen.
 
 import time
 
-from gi.repository import Adw, Gdk, GLib, Graphene, Gtk, Pango
+from gi.repository import Adw, Gdk, GLib, GObject, Graphene, Gsk, Gtk, Pango
 
 from ..desktop.shortcuts import extension_settings
-from .formatting import duration
+from .formatting import ago, duration
 from .widgets import (
     AssistantMessage,
     ChatNotice,
@@ -22,12 +22,16 @@ from .widgets import (
     ThinkingBlock,
     UserMessage,
 )
+from .widgets.common import keycaps
 
 ELAPSED_AFTER = 3   # seconds before the indicator shows how long it has been waiting
 FIRST_ITEMS = 60    # items shown when a conversation opens
 OLDER_BATCH = 40    # items added each time the user reaches the top
 LOAD_MARGIN = 400   # px from the top at which older items are added
 SCROLL_MS = 220     # smooth scroll duration
+FADE_TOP, FADE_BOTTOM = 40, 56  # px over which the content fades out at the edges
+IMMERSIVE_MARGIN = 15  # px at the sides of the chat in the immersive view: the composer's
+RECENT_COUNT = 3    # recent conversations offered on the start page
 
 
 def widget_for_item(item, media_dir):
@@ -43,7 +47,7 @@ def widget_for_item(item, media_dir):
         message.finish({key: item[key] for key in ('model', 'seconds', 'time') if key in item})
         return message
     if kind == 'thinking':
-        block = ThinkingBlock(item.get('text', ''))
+        block = ThinkingBlock(item.get('text', ''), item.get('seconds'))
         block.finish()
         return block
     if kind == 'tool':
@@ -79,6 +83,59 @@ def searchable_text(widget):
     return ''
 
 
+def shortcut_accel(settings, key):
+    """The shortcut stored in the extension schema ('<Shift><Super>a'), or None."""
+    accels = settings.get_strv(key) if settings else []
+    return accels[0] if accels else None
+
+
+class FadeEdges(Gtk.Widget):
+    """Its child (a scroller) fades out at the top and bottom edges where there is more
+    to scroll: content goes in and out of sight instead of being cut against the bars.
+    Each fade grows with what is left to scroll, so at the end nothing fades."""
+
+    def __init__(self, child, adjustment):
+        super().__init__(layout_manager=Gtk.BinLayout(), vexpand=True, hexpand=True)
+        self.enabled = False
+        self._adj = adjustment
+        child.set_parent(self)
+        for signal in ('value-changed', 'notify::upper', 'notify::page-size'):
+            adjustment.connect(signal, lambda *_a: self.enabled and self.queue_draw())
+
+    def set_enabled(self, enabled):
+        self.enabled = enabled
+        self.queue_draw()
+
+    def do_dispose(self):
+        child = self.get_first_child()
+        if child:
+            child.unparent()
+        Gtk.Widget.do_dispose(self)
+
+    def do_snapshot(self, snapshot):
+        child = self.get_first_child()
+        adj = self._adj
+        width, height = self.get_width(), self.get_height()
+        top = min(FADE_TOP, adj.get_value() - adj.get_lower())
+        bottom = min(FADE_BOTTOM, adj.get_upper() - adj.get_page_size() - adj.get_value())
+        if not self.enabled or height <= 0 or (top <= 0 and bottom <= 0):
+            self.snapshot_child(child, snapshot)
+            return
+        stops = []
+        for offset, alpha in ((0, 0 if top > 0 else 1), (max(top, 0) / height, 1),
+                              (1 - max(bottom, 0) / height, 1), (1, 0 if bottom > 0 else 1)):
+            stop = Gsk.ColorStop()
+            stop.offset, stop.color = offset, Gdk.RGBA(red=0, green=0, blue=0, alpha=alpha)
+            stops.append(stop)
+        snapshot.push_mask(Gsk.MaskMode.ALPHA)
+        snapshot.append_linear_gradient(Graphene.Rect().init(0, 0, width, height),
+                                        Graphene.Point().init(0, 0),
+                                        Graphene.Point().init(0, height), stops)
+        snapshot.pop()
+        self.snapshot_child(child, snapshot)
+        snapshot.pop()
+
+
 def labels_in(widget):
     """Every Gtk.Label inside a widget, in order."""
     child = widget.get_first_child()
@@ -92,10 +149,20 @@ def labels_in(widget):
 class ChatView(Gtk.Stack):
     """Messages in a scroller that follows the end, the empty state, an indicator of
     what the agent is doing (and for how long) and a button to jump back to the end
-    after scrolling up. Consecutive steps are grouped in a StepGroup."""
+    after scrolling up. Consecutive steps are grouped in a StepGroup.
+
+    In the immersive view (set_immersive) the content fades out at the edges, the button
+    to the end is a labelled pill at the side, and an empty conversation shows a start
+    page next to the composer (ways to begin, recent conversations) instead of the
+    centred status page. Signal: open(conversation), a recent one chosen there."""
+
+    __gsignals__ = {
+        'open': (GObject.SignalFlags.RUN_FIRST, None, (object,)),
+    }
 
     def __init__(self):
         super().__init__(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self._immersive = False
         self._stick = True
         self._status_text = None
         self._status_since = 0.0
@@ -114,8 +181,8 @@ class ChatView(Gtk.Stack):
         self._thinking = Gtk.Box(spacing=8, visible=False, css_classes=['thinking'])
         self._thinking.append(Adw.Spinner())
         self._thinking.append(self._status)
-        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=12,
-                         margin_bottom=16, margin_start=16, margin_end=16)
+        self._column = column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                                        margin_top=12, margin_bottom=16)
         column.append(self._messages)
         column.append(self._thinking)
         clamp = Adw.Clamp(maximum_size=760, tightening_threshold=560, child=column,
@@ -130,11 +197,10 @@ class ChatView(Gtk.Stack):
         self._adj = adj = scroller.get_vadjustment()
         adj.connect('value-changed', self._on_scrolled)
         adj.connect('notify::upper', self._on_grew)
-        self._to_end = Gtk.Button(icon_name='go-bottom-symbolic', tooltip_text='Ir al final',
-                                  halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=12,
-                                  visible=False, css_classes=['circular', 'osd', 'to-end'])
+        self._to_end = Gtk.Button(valign=Gtk.Align.END, margin_bottom=12, visible=False)
         self._to_end.connect('clicked', lambda b: self.scroll_to_end())
-        chat = Gtk.Overlay(child=scroller)
+        self._fade = FadeEdges(scroller, adj)
+        chat = Gtk.Overlay(child=self._fade)
         chat.add_overlay(self._to_end)
 
         self._empty = Adw.StatusPage(icon_name='local.arocca.GnomeAILens-symbolic',
@@ -145,9 +211,12 @@ class ChatView(Gtk.Stack):
         self._settings = extension_settings()
         if self._settings:
             self._settings.connect('changed::capture-shortcut', lambda *a: self._describe_empty())
+        self._start = self._start_page()
         self._describe_empty()
         self.add_named(self._empty, 'empty')
+        self.add_named(self._start, 'start')
         self.add_named(chat, 'chat')
+        self.set_immersive(False)
 
     def _describe_empty(self):
         label = shortcut_label(self._settings, 'capture-shortcut')
@@ -155,6 +224,93 @@ class ChatView(Gtk.Stack):
                if label else 'Usá el botón')
         self._empty.set_description(f'{how} y marcá una zona, o hacé clic en una ventana para '
                                     'mandarla entera. También podés escribir directamente.')
+        accel = shortcut_accel(self._settings, 'capture-shortcut')
+        keys = self._zone_keys
+        if keys.get_first_child():
+            keys.remove(keys.get_first_child())
+        if accel:
+            keys.append(keycaps(accel))
+        keys.set_visible(bool(accel))
+
+    def _start_page(self):
+        """The immersive view's empty state, next to the composer: one line, the ways to
+        begin and the latest conversations."""
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.END,
+                       margin_start=IMMERSIVE_MARGIN, margin_end=IMMERSIVE_MARGIN, margin_bottom=20,
+                       css_classes=['start-page'])
+        page.append(Gtk.Label(label='Marcá algo en pantalla', xalign=0, wrap=True,
+                              css_classes=['title-3']))
+        page.append(Gtk.Label(label='o escribí tu pregunta abajo', xalign=0, wrap=True,
+                              css_classes=['start-subtitle']))
+        wrap = getattr(Adw, 'WrapBox', None)
+        chips = (wrap(child_spacing=8, line_spacing=8) if wrap else Gtk.Box(spacing=8))
+        chips.add_css_class('start-actions')
+        self._zone_keys = Gtk.Box()
+        for icon, label, action, extra in (
+                ('find-location-symbolic', 'Marcar zona', 'app.capture', self._zone_keys),
+                ('focus-windows-symbolic', 'Una ventana', 'win.pick-window', None),
+                ('mail-attachment-symbolic', 'Archivos', 'win.attach-files', None)):
+            content = Gtk.Box(spacing=8)
+            content.append(Gtk.Image(icon_name=icon))
+            content.append(Gtk.Label(label=label))
+            if extra:
+                content.append(extra)
+            chip = Gtk.Button(child=content, action_name=action, css_classes=['pill', 'start-chip'])
+            if action == 'app.capture':
+                chip.add_css_class('start-primary')
+            chips.append(chip)
+        page.append(chips)
+        self._recent_title = Gtk.Label(label='Seguir donde quedaste', xalign=0, visible=False,
+                                       css_classes=['heading', 'start-heading'])
+        page.append(self._recent_title)
+        self._recent = Gtk.ListBox(css_classes=['start-recent'],
+                                   selection_mode=Gtk.SelectionMode.NONE)
+        self._recent.connect('row-activated', lambda _l, row: self.emit('open', row.conversation))
+        page.append(self._recent)
+        return page
+
+    def set_recent(self, conversations):
+        """The latest conversations, newest first, offered on the start page."""
+        self._recent.remove_all()
+        for conversation in list(conversations)[:RECENT_COUNT]:
+            box = Gtk.Box(spacing=12)
+            box.append(Gtk.Label(label=conversation.title or 'Conversación', xalign=0,
+                                 hexpand=True, ellipsize=Pango.EllipsizeMode.END))
+            box.append(Gtk.Label(label=ago(conversation.updated), css_classes=['dim-label']))
+            row = Gtk.ListBoxRow(child=box, css_classes=['start-row'])
+            row.conversation = conversation
+            self._recent.append(row)
+        shown = self._recent.get_first_child() is not None
+        self._recent.set_visible(shown)
+        self._recent_title.set_visible(shown)
+
+    def set_immersive(self, immersive):
+        """The immersive view's look (see the class), or the window's."""
+        self._immersive = immersive
+        self._fade.set_enabled(immersive)
+        # There the bubbles' edges are the composer's (and the header's, style.css).
+        for side in ('margin-start', 'margin-end'):
+            self._column.set_property(side, IMMERSIVE_MARGIN if immersive else 16)
+        button = self._to_end
+        if immersive:
+            content = Adw.ButtonContent(icon_name='go-bottom-symbolic', label='Ir al final')
+            button.set_child(content)
+            button.set_halign(Gtk.Align.END)
+            button.set_margin_end(IMMERSIVE_MARGIN)
+            button.set_css_classes(['pill', 'to-end', 'to-end-pill'])
+            button.set_tooltip_text(None)
+        else:
+            button.set_icon_name('go-bottom-symbolic')
+            button.set_halign(Gtk.Align.CENTER)
+            button.set_margin_end(0)
+            button.set_css_classes(['circular', 'osd', 'to-end'])
+            button.set_tooltip_text('Ir al final')
+        if self.get_visible_child_name() in ('empty', 'start'):
+            self.set_visible_child_name(self._empty_name)
+
+    @property
+    def _empty_name(self):
+        return 'start' if self._immersive else 'empty'
 
     # --- content
 
@@ -205,7 +361,7 @@ class ChatView(Gtk.Stack):
         self._older = []
         self._matches, self._match = [], -1
         self.set_status(None)
-        self.set_visible_child_name('empty')
+        self.set_visible_child_name(self._empty_name)
 
     def show_items(self, items, media_dir):
         """Show a stored conversation: its latest items now, the rest when scrolling up."""
@@ -250,8 +406,8 @@ class ChatView(Gtk.Stack):
 
     def latest(self, count):
         """The last `count` items, oldest first, or the empty page if there are none."""
-        if self.get_visible_child_name() == 'empty':
-            return [self._empty]
+        if self.get_visible_child_name() in ('empty', 'start'):
+            return [self.get_visible_child()]
         return list(self.children())[-count:]
 
     # --- status

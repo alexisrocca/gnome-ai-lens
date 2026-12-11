@@ -24,6 +24,8 @@ _HEADING = re.compile(r'^(#{1,6})\s+(.*)$')
 _BULLET = re.compile(r'^(\s*)[-*+]\s+(.*)$')
 _RULE = re.compile(r'\s*([-*_])\1{2,}\s*')
 # An image alone on its line: ![description](source "optional title")
+# Between paragraphs, a blank line at half the size: a full one leaves too much room.
+PARAGRAPH_GAP = '<span size="50%"> </span>'
 _IMAGE = re.compile(r'^\s*!\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)\s*$')
 _TABLE_RULE = re.compile(r'\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?')
 _TABLE = re.compile(r'((?:^\|.*\|\s*$\n?)+)', re.M)
@@ -56,6 +58,10 @@ def inline_markup(text):
 def text_markup(text):
     lines = []
     for line in text.split('\n'):
+        if not line.strip():
+            if lines and lines[-1] != PARAGRAPH_GAP:
+                lines.append(PARAGRAPH_GAP)
+            continue
         heading = _HEADING.match(line)
         bullet = _BULLET.match(line)
         if heading:

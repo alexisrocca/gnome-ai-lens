@@ -1,7 +1,13 @@
 import re
 import unittest
 
-from gnome_ai_lens.rendering.markdown import inline_markup, markdown_blocks, parse_table, text_markup
+from gnome_ai_lens.rendering.markdown import (
+    PARAGRAPH_GAP,
+    inline_markup,
+    markdown_blocks,
+    parse_table,
+    text_markup,
+)
 
 from gi.repository import Pango
 
@@ -38,6 +44,11 @@ class TextMarkupTest(unittest.TestCase):
         markup = text_markup('# Título\n- uno\n  - dos\n> cita\n---')
         self.assertEqual(markup.split('\n'), [
             '<b>Título</b>', '•  uno', '    •  dos', '<i>cita</i>', '―――'])
+        assert_valid_markup(self, markup)
+
+    def test_paragraphs_are_apart_by_half_a_line(self):
+        markup = text_markup('uno\n\n\ndos\n \ntres')
+        self.assertEqual(markup.split('\n'), ['uno', PARAGRAPH_GAP, 'dos', PARAGRAPH_GAP, 'tres'])
         assert_valid_markup(self, markup)
 
     def test_everything_together_is_valid(self):

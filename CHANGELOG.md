@@ -2,6 +2,32 @@
 
 ## Sin publicar
 
+- **Vista inmersiva más pulida:**
+  - El contenido se desvanece al pasar por debajo del encabezado y por encima del campo de
+    texto, en lugar de cortarse en seco.
+  - *Ir al final* es una pastilla clara a un costado, sobre la zona desvanecida, que ya no
+    tapa el texto.
+  - El mensaje propio usa un tono más oscuro del color de acento, con texto blanco
+    legible (contraste superior a 4,5:1); la hora va debajo del globo.
+  - El título de la conversación va a la izquierda, sin negrita, y una conversación
+    vacía no muestra título.
+  - Encabezado, globos, campo de texto y barra inferior comparten los mismos bordes.
+  - La barra inferior reúne asistente, modelo y esfuerzo en un solo selector («Opus ·
+    medio»), muestra el uso en números solo cerca de un límite y recuerda que Esc cierra.
+  - Una conversación vacía muestra, junto al campo de texto, las formas de empezar (marcar
+    una zona, con su atajo; una ventana; archivos) y las últimas tres conversaciones.
+  - El campo de texto muestra un anillo del color de acento al escribir, y en el
+    degradado dos velos suaves dan base al encabezado y al campo sobre fondos claros.
+- **Títulos breves:** después de la primera respuesta, el asistente escribe un título corto
+  para la conversación, con una consulta aparte sin herramientas ni historial (el modelo
+  más chico en Claude; esfuerzo bajo en ChatGPT). Se desactiva en Preferencias → Historial.
+- **Respuestas más compactas:** menos interlineado y media línea entre párrafos.
+- **Razonamiento:** una línea discreta con el tiempo que llevó («Razonó 14 s»), que se
+  despliega como antes.
+- **Campo de texto:** el texto de ejemplo es más corto, la pista indica que **/** muestra
+  las acciones y un botón junto al **+** marca una zona de la pantalla. La hora de cada
+  mensaje propio va debajo del globo.
+
 - **Animaciones de la vista inmersiva, en cascada:** la vista entra con una curva que
   llega rápido y se asienta despacio, y el contenido llega detrás, escalonado: el campo de
   texto, los globos desde el último hacia arriba y el encabezado, cada uno con un

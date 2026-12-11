@@ -34,6 +34,27 @@ def clock(timestamp, today=None):
     return when(timestamp, today)
 
 
+def ago(timestamp, now=None):
+    """How long ago, briefly: 'ahora', 'hace 5 min', 'hace 2 h', 'ayer', 'lun' (within
+    a week) or '3 dic'."""
+    now = time.time() if now is None else now
+    seconds = max(now - timestamp, 0)
+    if seconds < 60:
+        return 'ahora'
+    if seconds < 3600:
+        return f'hace {int(seconds // 60)}\u00a0min'
+    day = datetime.date.fromtimestamp(timestamp)
+    days = (datetime.date.fromtimestamp(now) - day).days
+    if days == 0:
+        return f'hace {int(seconds // 3600)}\u00a0h'
+    if days == 1:
+        return 'ayer'
+    if days < 7:
+        return WEEKDAYS[day.weekday()]
+    label = f'{day.day} {MONTHS[day.month - 1]}'
+    return label if day.year == datetime.date.fromtimestamp(now).year else f'{label} {day.year}'
+
+
 def date_group(timestamp, today=None):
     """The history section a date falls in: 'Hoy', 'Ayer', 'Últimos 7 días',
     'Últimos 30 días' or 'Anteriores'."""

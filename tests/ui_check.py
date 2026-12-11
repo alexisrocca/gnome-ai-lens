@@ -10,7 +10,8 @@ window picker to a mock extension → formulas →
 idle timeout and --resume → ChatGPT → grouped steps, composer and a small window →
 charts and images in a reply → reasoning, task list, diff, tool image, table and code →
 retry → queued message and permission keys → search → model menu → long conversation
-loaded on demand and smooth scrolling → the immersive view (the chat shortcut).
+loaded on demand and smooth scrolling → the immersive view (the chat shortcut), its
+start page, compact status bar and aligned edges.
 """
 
 import os
@@ -23,6 +24,7 @@ from gnome_ai_lens.app import LensApp
 from gnome_ai_lens.conversation import History
 from gnome_ai_lens.desktop.capture import SHELL_BUS, SHELL_IFACE, SHELL_PATH
 from gnome_ai_lens.rendering.latex_image import renderer_available
+from gnome_ai_lens.ui.chat_view import widget_for_item
 from gnome_ai_lens.ui.preferences import PreferencesDialog
 from gnome_ai_lens.ui.widgets import (
     AssistantMessage,
@@ -552,8 +554,14 @@ def step_composer(app, win):
           'they go to the composer from the chat, not from a text field')
     print('Add menu')
     actions = list(composer._add.get_parent())
-    check(actions == [composer._add, composer._hint, composer._send],
-          'under the text: one add button, the keys hint and send')
+    check(actions == [composer._add, composer._capture, composer._hint, composer._send],
+          'under the text: add, mark a zone, the commands hint and send')
+    composer.set_text('')
+    check(composer._hint.get_child_visible() or composer.has_attachments,
+          'with the box empty, the hint says / shows the commands')
+    composer.set_text('x')
+    check(not composer._hint.get_child_visible(), 'and goes away while typing')
+    composer.set_text('')
     check(list(composer.add_items) == ['zone', 'window', 'files'],
           'the add menu offers a zone, a window and files')
     composer._add.popup()
@@ -686,7 +694,14 @@ def step_rich(app, win):
 def step_rich_todo(app, win):
     [thinking] = [w for w in win.chat.children() if isinstance(w, ThinkingBlock)]
     check(thinking.finished and not thinking.expanded, 'the reasoning is folded under one line')
-    check(thinking._preview.get_label() == 'First I look at the screen.', 'showing its first line')
+    check(thinking._title.get_label().startswith('Razonó ') and not thinking._preview.get_visible(),
+          f'saying only how long it took: {thinking._title.get_label()}')
+    check(thinking._header.get_tooltip_text() == 'First I look at the screen.',
+          'its first line in the tooltip')
+    stored = next(i for i in win.conversation.items if i['kind'] == 'thinking')
+    again = widget_for_item(stored, win.conversation.media_dir)
+    check(again._title.get_label() == thinking._title.get_label(),
+          'reopened, it still says how long it took')
     thinking.toggle()
     win.send('TODO')
 
@@ -833,6 +848,9 @@ IMMERSIVE_SAY = ('SAY:Desde la vista inmersiva se usa **todo** el chat:\n\n'
 
 def step_immersive_open(app, win):
     print('Immersive view')
+    style = Adw.StyleManager.get_default()
+    app.scheme = style.get_color_scheme()
+    style.set_color_scheme(Adw.ColorScheme.FORCE_DARK)  # its screenshots as usually seen
     win.open_conversation(app.first)
     win.set_visible(False)
     app.toggle_immersive()
@@ -870,6 +888,28 @@ def step_immersive_shown(app, win):
     check(win._split.get_sidebar_position() == Gtk.PackType.END
           and win._sidebar_button.compute_point(view, Graphene.Point())[1].x > view.get_width() / 2,
           'the history and its button are on the right')
+    check(not win._title.get_visible() and win._immersive_title.get_visible()
+          and win._immersive_title.get_label() == win.conversation.title,
+          'its title is on the left, in the chat\'s column')
+    bar = win.status_bar
+    sections = [bar._provider_button.get_menu_model().get_item_attribute_value(
+        i, 'label', None) for i in range(bar._provider_button.get_menu_model().get_n_items())]
+    check(not bar._effort_button.get_visible() and 'Esfuerzo' in [x and x.get_string() for x in sections]
+          and bar._close_hint.get_visible(),
+          f'one selector for agent, model and effort ({bar._provider_button.get_label()}), '
+          'and how to close it')
+    check(not bar._context_label.get_visible(), 'the usage in numbers only near a limit')
+    def edges(widget):
+        bounds = widget.compute_bounds(view)[1]
+        return round(bounds.get_x()), round(bounds.get_x() + bounds.get_width())
+
+    lined = {name: edges(widget) for name, widget in [
+        ('composer', win.composer._row), ('messages', win.chat._messages),
+        ('status', win.status_bar)]}
+    lined['header'] = (edges(win._immersive_title)[0], edges(win._to_window)[1])
+    check(len(set(lined.values())) == 1, f'header, bubbles, composer and status bar line up: {lined}')
+    check(win.chat._fade.enabled and win.chat._to_end.has_css_class('to-end-pill'),
+          'the content fades at the edges; the way to the end is a pill at the side')
     win.toggle_history()
     check(win._split.get_show_sidebar() and win.history_panel.first_rows(1)
           and win.history_panel.first_rows(1)[0].has_css_class('pop'), 'and it pops its conversations in')
@@ -968,6 +1008,11 @@ def step_immersive_closed(app, win):
           and win._header.get_decoration_layout() is None and win._menu_button.get_visible()
           and win.chat.get_transition_type() == Gtk.StackTransitionType.CROSSFADE,
           'then the window gets the chat back, as it was')
+    check(win._title.get_visible() and not win._immersive_title.get_visible()
+          and win.status_bar._effort_button.get_visible()
+          and not win.status_bar._close_hint.get_visible() and not win.chat._fade.enabled
+          and win.chat._to_end.has_css_class('circular'),
+          'with its own title, status bar and scrolling')
     win.hidden_at -= 31 * 60
     app.toggle_immersive()
     return True
@@ -979,7 +1024,16 @@ def step_immersive_new(app, win):
         return False
     check(win.conversation is not app.first and not win.conversation.items,
           'long after closing the chat, it opens with a new conversation')
+    check(win.chat.get_visible_child_name() == 'start' and win._immersive_title.get_label() == '',
+          'with a start page next to the composer, and no title')
+    recent = [row.conversation for row in win.chat._recent]
+    check(recent[:2] == win.history_panel.recent(2) and app.first in recent,
+          f'offering the latest conversations ({len(recent)})')
+    render(view, 'inmersiva-vacia.png', app_backdrop())
+    Adw.StyleManager.get_default().set_color_scheme(app.scheme)
     app.present()
+    check(win.chat.get_visible_child_name() == 'empty',
+          'the window keeps its own empty page')
     check(not view.get_visible() and win.get_visible() and win.chat.get_root() is win,
           '"Abrir en una ventana" moves the chat to the window at once')
     check(app.attach_capture(str(SHOT)) == 'window' and win.chat.get_root() is win,

@@ -5,6 +5,7 @@ import time
 import unittest
 
 from gnome_ai_lens.ui.formatting import (
+    ago,
     clock,
     date_group,
     duration,
@@ -30,6 +31,17 @@ class FormattingTest(unittest.TestCase):
         today = datetime.date(2026, 12, 10)
         self.assertEqual(clock(at(today, 9, 5), today), '09:05')
         self.assertEqual(clock(at(datetime.date(2026, 12, 9), 23), today), 'Ayer 23:00')
+
+    def test_ago(self):
+        today = datetime.date(2026, 12, 10)  # a Thursday
+        now = at(today, 19, 30)
+        self.assertEqual(ago(now - 20, now), 'ahora')
+        self.assertEqual(ago(at(today, 19, 5), now), 'hace 25\u00a0min')
+        self.assertEqual(ago(at(today, 8), now), 'hace 11\u00a0h')
+        self.assertEqual(ago(at(datetime.date(2026, 12, 9), 23), now), 'ayer')
+        self.assertEqual(ago(at(datetime.date(2026, 12, 7), 10), now), 'lun')
+        self.assertEqual(ago(at(datetime.date(2026, 11, 20), 8), now), '20 nov')
+        self.assertEqual(ago(at(datetime.date(2025, 3, 1), 8), now), '1 mar 2025')
 
     def test_date_group(self):
         today = datetime.date(2026, 12, 10)

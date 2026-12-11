@@ -49,8 +49,8 @@ def _icon_button(icon, tooltip, **properties):
 
 
 class UserMessage(Gtk.Box):
-    """The user's bubble, with its captures and the time it was sent; copy and edit
-    appear under it on hover."""
+    """The user's bubble, with its captures; under it, the time it was sent, and copy
+    and edit on hover."""
 
     def __init__(self, text, shots, files=(), sent=None):
         """shots: [(path, source)]; files: [(path, name)] attached files that are not
@@ -60,9 +60,6 @@ class UserMessage(Gtk.Box):
         self.text = text
         bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.END,
                          css_classes=['user-bubble'])
-        if sent:
-            bubble.append(Gtk.Label(label=clock(sent), xalign=1,
-                                    css_classes=['caption', 'message-meta']))
         for path, source in shots:
             button = Gtk.Button(child=scaled_thumbnail(path, 280, 160), tooltip_text='Abrir la captura',
                                 halign=Gtk.Align.END, css_classes=['flat', 'thumb-button'])
@@ -81,14 +78,20 @@ class UserMessage(Gtk.Box):
         if text:
             bubble.append(markup_label(GLib.markup_escape_text(text), 'message-text'))
         self.append(bubble)
+        footer = Gtk.Box(halign=Gtk.Align.END, spacing=2, css_classes=['user-footer'])
         if text:
-            actions = Gtk.Box(halign=Gtk.Align.END, css_classes=['message-actions'])
+            actions = Gtk.Box(css_classes=['message-actions'])
             actions.append(_copy_button(lambda: self.text, 'Copiar el mensaje', icon_only=True))
             actions.append(_icon_button('document-edit-symbolic',
                                         'Editar: volver a escribirlo en el cuadro de texto',
                                         action_name='win.edit-message',
                                         action_target=GLib.Variant('s', text)))
-            self.append(actions)
+            footer.append(actions)
+        if sent:
+            footer.append(Gtk.Label(label=clock(sent), tooltip_text=when(sent), margin_end=6,
+                                    css_classes=['caption', 'message-meta']))
+        if footer.get_first_child():
+            self.append(footer)
 
 
 class AssistantMessage(Gtk.Box):

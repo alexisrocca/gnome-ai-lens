@@ -31,6 +31,9 @@ DEFAULT_CONFIG = {
     'mcp': False,
     # Maximum side, in pixels, of the captures that are sent.
     'max_image_side': 2000,
+    # After the first reply, the agent writes a short title for the conversation (a
+    # one-shot run that uses a few tokens of the plan); False: its first message.
+    'smart_titles': True,
     # Idle minutes before Claude Code is closed (resumed with --resume); 0 = never.
     'idle_minutes': 10,
     # Look of the immersive view: "frosted" (the chat in a panel that blurs what is behind

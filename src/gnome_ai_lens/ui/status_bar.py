@@ -11,6 +11,8 @@ from .formatting import effort_label, percent, resets, tokens, window_title
 WARNING = 0.8    # from here on, usage is shown in orange
 CRITICAL = 0.95  # and from here on, in red
 _WARNING_RGBA = '#e66100'
+AGENT_TOOLTIP = ('Con quién hablar. Cada conversación sigue con el asistente con el que '
+                 'empezó; elegir otro empieza una conversación nueva.')
 _CRITICAL_RGBA = '#e01b24'
 
 
@@ -104,7 +106,9 @@ class Meter(Gtk.Box):
 
 class StatusBar(Gtk.Box):
     """Signals: provider-changed(id) and effort-changed(level), with '' for the model's
-    default. compact: shorter labels, for narrow windows."""
+    default. compact: shorter labels, for narrow windows. minimal (the immersive view):
+    one selector for agent, model and effort ("Opus · medio"), the usage in numbers
+    only when it nears a limit, and how to close the view."""
 
     __gsignals__ = {
         'provider-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
@@ -112,6 +116,7 @@ class StatusBar(Gtk.Box):
         'effort-changed': (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
     compact = GObject.Property(type=bool, default=False)
+    minimal = GObject.Property(type=bool, default=False)
 
     def __init__(self):
         super().__init__(spacing=6, margin_start=14, margin_end=14, margin_bottom=6,
@@ -123,8 +128,9 @@ class StatusBar(Gtk.Box):
         self._models: list[tuple[str, str]] = list(DEFAULT.models)
         self._model = ''
         self._effort_text = effort_label(None)
-        self.connect('notify::compact',
-                     lambda *_a: self._show_effort() or self._show_provider() or self._refresh())
+        for name in ('compact', 'minimal'):
+            self.connect(f'notify::{name}', lambda *_a: self._show_effort()
+                         or self._show_provider() or self._refresh())
 
         self._provider_action = Gio.SimpleAction.new_stateful(
             'provider', GLib.VariantType.new('s'), GLib.Variant('s', DEFAULT.id))
@@ -143,8 +149,7 @@ class StatusBar(Gtk.Box):
 
         self._provider_button = Gtk.MenuButton(
             always_show_arrow=True, css_classes=['flat', 'status-button'],
-            tooltip_text='Con quién hablar. Cada conversación sigue con el asistente '
-                         'con el que empezó; elegir otro empieza una conversación nueva.')
+            tooltip_text=AGENT_TOOLTIP)
 
         # Can shorten itself, so the bar never sets a minimum width for the window.
         self._effort_label = Gtk.Label(ellipsize=Pango.EllipsizeMode.END, width_chars=4)
@@ -176,9 +181,15 @@ class StatusBar(Gtk.Box):
             tooltip_text='Uso de la ventana de contexto y límites del plan',
             css_classes=['flat', 'status-button'])
 
+        # Only in the immersive view, which has no close button.
+        self._close_hint = Gtk.Box(spacing=6, visible=False, css_classes=['close-hint'])
+        self._close_hint.append(Gtk.Label(label='Esc', css_classes=['key-hint']))
+        self._close_hint.append(Gtk.Label(label='cerrar'))
+
         self.append(self._provider_button)
         self.append(self._effort_button)
         self.append(self._usage_button)
+        self.append(self._close_hint)
         self.set_provider(DEFAULT)
 
     # --- what the window tells it
@@ -189,18 +200,22 @@ class StatusBar(Gtk.Box):
         self._provider_action.set_state(GLib.Variant('s', provider.id))
         self._models = list(provider.models)
         self._show_provider()
-        menu = Gio.Menu()
+        self._effort_button.set_menu_model(self._effort_menu())
+        self._effort_button.set_tooltip_text(f'Cuánto razona {provider.name} antes de responder')
+        self.set_effort(None, None)
+        self._refresh()
+
+    def _effort_menu(self, menu=None):
+        """The effort levels, in their own menu or added to another one."""
+        menu = menu or Gio.Menu()
         levels = Gio.Menu()
-        for effort in provider.efforts:
+        for effort in self._provider.efforts:
             levels.append(effort_label(effort), f"status.effort('{effort}')")
         menu.append_section('Esfuerzo', levels)
         default = Gio.Menu()
         default.append('Predeterminado del modelo', "status.effort('')")
         menu.append_section(None, default)
-        self._effort_button.set_menu_model(menu)
-        self._effort_button.set_tooltip_text(f'Cuánto razona {provider.name} antes de responder')
-        self.set_effort(None, None)
-        self._refresh()
+        return menu
 
     def set_models(self, models, current):
         """The current agent's models [(id, name)] and the chosen one (None: default)."""
@@ -225,10 +240,24 @@ class StatusBar(Gtk.Box):
         menu = Gio.Menu()
         menu.append_section('Asistente', agents)
         menu.append_section(f'Modelo de {provider.name}', models)
+        if self.minimal:
+            self._effort_menu(menu)
         self._provider_button.set_menu_model(menu)
         name = known.get(self._model)
-        label = provider.name if self.compact or not name else f'{provider.name} · {name}'
+        if self.minimal:
+            effort = self._effort_text
+            label = name or provider.name
+            if effort != effort_label(None):
+                label = f'{label} · {effort.lower()}'
+        else:
+            label = provider.name if self.compact or not name else f'{provider.name} · {name}'
         self._provider_button.set_label(label)
+        self._effort_button.set_visible(not self.minimal)
+        for side in ('margin-start', 'margin-end'):  # the composer's edges
+            self.set_property(side, 12 if self.minimal else 14)
+        self._close_hint.set_visible(self.minimal)
+        self._provider_button.set_tooltip_text(
+            f'Asistente, modelo y esfuerzo. {AGENT_TOOLTIP}' if self.minimal else AGENT_TOOLTIP)
 
     def set_effort(self, configured, effective):
         """configured: the user's choice (None: the model's default); effective: the
@@ -236,6 +265,8 @@ class StatusBar(Gtk.Box):
         self._effort_action.set_state(GLib.Variant('s', configured or ''))
         self._effort_text = effort_label(effective or configured)
         self._show_effort()
+        if self.minimal:
+            self._show_provider()
 
     def set_context(self, usage):
         self._context = usage
@@ -302,11 +333,25 @@ class StatusBar(Gtk.Box):
             self._limits_caption.set_label(self._provider.limits_hint)
 
         main = next((limit for limit in limits if limit.utilization is not None), None)
+        if self.minimal:  # numbers only near a limit, and saying what they are
+            near = fraction is not None and level(fraction) != 'normal'
+            self._context_label.set_visible(near)
+            if near:
+                self._context_label.set_label(f'Contexto {percent(fraction)}')
+            if main and level(main.utilization) == 'normal':
+                main = None
+        else:
+            self._context_label.set_visible(True)
         self._limit_label.set_visible(main is not None)
-        if main:
+        if main and self.minimal:
+            dot = '· ' if self._context_label.get_visible() else ''
+            self._limit_label.set_label(f'{dot}{window_title(main.window)}: '
+                                        f'{percent(main.utilization)}')
+        elif main:
             short = '5 h' if main.window == 'five_hour' else window_title(main.window)
             separator = ' ' if self.compact else ': '
             self._limit_label.set_label(f'· {short}{separator}{percent(main.utilization)}')
+        if main:
             for name in ('warning', 'critical'):
                 self._limit_label.remove_css_class(f'usage-{name}')
             if level(main.utilization) != 'normal':

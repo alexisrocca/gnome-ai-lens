@@ -45,8 +45,15 @@ aparece con un fundido en su lugar). Al cerrarse, primero se retira el contenido
 la vista sale por el borde. Ofrece las funciones de la ventana: historial (que se
 abre desde la derecha, también en globos), búsqueda, adjuntos, permisos, modelo y
 esfuerzo. Su encabezado solo tiene los botones de nueva conversación, historial y *Abrir
-en una ventana*; el menú (exportar, Preferencias, salir) está en la ventana. No se puede arrastrar, maximizar ni acoplar como una ventana: siempre vuelve al
-borde. Si hay una conversación
+en una ventana*, con el título de la conversación a la izquierda; el menú (exportar,
+Preferencias, salir) está en la ventana. El contenido se desvanece al pasar por debajo del
+encabezado y por encima del campo de texto, y el botón *Ir al final* aparece a un costado,
+sin tapar el texto. La barra inferior reúne asistente, modelo y esfuerzo en un solo
+selector, muestra el uso en números solo cuando se acerca a un límite y recuerda que Esc
+cierra la vista. Una conversación vacía muestra, junto al campo de texto, las formas de
+empezar (marcar una zona, con su atajo; una ventana; archivos) y las últimas
+conversaciones, para retomarlas. No se puede arrastrar, maximizar ni acoplar como una
+ventana: siempre vuelve al borde. Si hay una conversación
 abierta, o cerrada hace menos de 30 minutos, la continúa; en caso contrario, empieza una
 nueva. Esc, un clic sobre el degradado o el mismo atajo la cierran, y el botón
 *Abrir en una ventana* pasa el chat a la ventana habitual.
@@ -61,6 +68,11 @@ nueva. Esc, un clic sobre el degradado o el mismo atajo la cierran, y el botón
 - Debajo de cada respuesta se indican el modelo que respondió y cuánto tardó, con
   botones para copiar la respuesta y, en la última, para volver a responderla. El
   historial agrupa las conversaciones por período (Hoy, Ayer, Últimos 7 días…).
+- Después de la primera respuesta, el asistente le pone a la conversación un **título
+  breve** (con una consulta aparte, sin herramientas, que usa unos pocos tokens del plan);
+  hasta entonces, o si se desactiva en Preferencias → Historial, el título es el primer
+  mensaje.
+- El botón de **marcar zona**, junto al **+** del campo de texto, inicia una captura.
 - Enter envía y Mayús+Enter agrega una línea. Con el campo vacío, ↑ y ↓ recorren los
   mensajes enviados en la conversación; el botón *Editar* de cada mensaje lo copia al
   campo para corregirlo. Al escribir con el foco en otro lugar de la ventana, el texto va
@@ -77,7 +89,8 @@ nueva. Esc, un clic sobre el degradado o el mismo atajo la cierran, y el botón
 - Si una respuesta falla, el aviso de error ofrece **Reintentar**, que envía de nuevo el
   último mensaje con sus adjuntos.
 - El **razonamiento** del asistente (cuando lo informa) se muestra plegado en una línea
-  sobre la respuesta; al pulsarla se despliega completo. La **lista de tareas** que arma
+  discreta sobre la respuesta, con el tiempo que llevó («Razonó 14 s»); al pulsarla se
+  despliega completo. La **lista de tareas** que arma
   para trabajos largos se muestra como checklist, y la más reciente pliega las anteriores.
 - Las ediciones de archivos se muestran como **diff**, con las líneas quitadas en rojo y
   las agregadas en verde, tanto en los pasos como en los pedidos de permiso. Si una

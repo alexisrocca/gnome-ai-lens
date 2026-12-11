@@ -48,7 +48,7 @@ class Composer(Gtk.Box):
         'unqueue': (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
-    PLACEHOLDER = 'Preguntá algo o escribí / para ver acciones'
+    PLACEHOLDER = 'Preguntá algo…'
     PLACEHOLDER_SHOT = '¿Qué querés saber de la captura?'
     MAX_HEIGHT = 200      # the text grows up to this height, then scrolls
     MAX_HEIGHT_SHORT = 88  # in short windows
@@ -106,19 +106,23 @@ class Composer(Gtk.Box):
                                                 'archivos',
                                    valign=Gtk.Align.END, css_classes=['flat', 'circular'])
         self._add.update_property([Gtk.AccessibleProperty.LABEL], ['Agregar contexto'])
+        self._capture = Gtk.Button(icon_name='find-location-symbolic', action_name='app.capture',
+                                   tooltip_text='Marcar zona de pantalla',
+                                   valign=Gtk.Align.END, css_classes=['flat', 'circular'])
         self._window_picker = window_picker
         self._send = Gtk.Button(valign=Gtk.Align.END, css_classes=['circular'])
         self._send.connect('clicked',
                            lambda b: self.emit('stop') if self.busy else self.emit('submit', ''))
 
-        # The text on top, the whole width; under it, the add menu, a hint and send.
-        self._hint = Gtk.Label(label='Enter envía · Mayús+Enter, nueva línea', xalign=1,
-                               hexpand=True, ellipsize=Pango.EllipsizeMode.END,
-                               css_classes=['caption', 'composer-hint'])
+        # The text on top, the whole width; under it, what can be added, a hint (with the
+        # box empty: '/' shows the commands) and send.
+        self._hint = Gtk.Box(spacing=6, hexpand=True, halign=Gtk.Align.END,
+                             valign=Gtk.Align.CENTER, css_classes=['caption', 'composer-hint'])
+        self._hint.append(Gtk.Label(label='/', css_classes=['key-hint']))
+        self._hint.append(Gtk.Label(label='acciones', ellipsize=Pango.EllipsizeMode.END))
         actions = Gtk.Box(spacing=6, css_classes=['composer-actions'])
-        actions.append(self._add)
-        actions.append(self._hint)
-        actions.append(self._send)
+        for child in (self._add, self._capture, self._hint, self._send):
+            actions.append(child)
         self._row = row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=['composer'])
         row.append(input_overlay)
         row.append(actions)
@@ -244,7 +248,7 @@ class Composer(Gtk.Box):
                  lambda: self.activate_action('app.capture', None)),
                 ('window', 'focus-windows-symbolic', 'Una ventana o la pantalla…', '',
                  self.show_window_picker),
-                ('files', 'mail-attachment-symbolic', 'Archivos…', '', self._choose_files)]:
+                ('files', 'mail-attachment-symbolic', 'Archivos…', '', self.choose_files)]:
             content = Gtk.Box(spacing=12)
             content.append(Gtk.Image(icon_name=icon))
             content.append(Gtk.Label(label=label, xalign=0, hexpand=True))
@@ -382,6 +386,7 @@ class Composer(Gtk.Box):
         self._placeholder.set_label(self.PLACEHOLDER_SHOT if has else self.PLACEHOLDER)
         empty = self.input_view.get_buffer().get_char_count() == 0
         self._placeholder.set_visible(empty)
+        self._hint.set_child_visible(empty and not has)
         # Nothing to send: the button is dimmed (stopping is always possible).
         self._send.set_sensitive(self.busy or has or bool(self.text.strip()))
 
@@ -435,7 +440,7 @@ class Composer(Gtk.Box):
 
     # --- adding files
 
-    def _choose_files(self):
+    def choose_files(self):
         dialog = Gtk.FileDialog(title='Adjuntar archivos')
 
         def chosen(_dialog, result):

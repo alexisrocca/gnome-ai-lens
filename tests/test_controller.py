@@ -34,12 +34,15 @@ class RecordingView:
 class ControllerCase(unittest.TestCase):
     """A controller with the fakes, in a history of its own."""
 
+    smart_titles = False
+
     def setUp(self):
         self.fake = FakeClaude().__enter__()
         self.addCleanup(self.fake.__exit__, None, None, None)
         self.history = History(self.fake.dir / 'history')
         self.view = RecordingView()
-        config = dict(DEFAULT_CONFIG, workdir=str(self.fake.dir))
+        # Titles are tested on their own (TitlesTest): they arrive after the turn.
+        config = dict(DEFAULT_CONFIG, workdir=str(self.fake.dir), smart_titles=self.smart_titles)
         self.controller = ConversationController(config, self.history, self.view)
         self.addCleanup(self.controller.shutdown)
 
@@ -224,6 +227,46 @@ class ControllerTest(ControllerCase):
 
 
 
+class TitlesTest(ControllerCase):
+    """After the first reply the agent writes a short title (titles.py)."""
+
+    smart_titles = True
+
+    def titled(self, conv, title):
+        return run_until(lambda: conv.title == title, 5000)
+
+    def test_the_agent_titles_the_conversation_after_the_first_reply(self):
+        self.turn('where is the remote control')
+        conv = self.controller.conversation
+        self.assertTrue(self.titled(conv, 'where is the'), conv.title)
+        self.assertEqual(self.history.load_all()[0].title, 'where is the', 'the title was saved')
+        self.assertIs(self.view.named('conversation_changed')[-1][0], conv, 'and shown')
+        self.turn('and the batteries')
+        run_until(lambda: False, 600)  # time for a title, if one were asked
+        self.assertEqual(conv.title, 'where is the', 'only after the first reply')
+
+    def test_not_when_turned_off(self):
+        self.controller.config['smart_titles'] = False
+        self.turn('where is the remote control')
+        run_until(lambda: False, 800)
+        self.assertEqual(self.controller.conversation.title, 'where is the remote control')
+
+    def test_with_codex(self):
+        self.controller.set_provider('codex')
+        self.turn('what does this chart say')
+        self.assertTrue(self.titled(self.controller.conversation, 'what does this'),
+                        self.controller.conversation.title)
+
+    def test_a_conversation_left_meanwhile_keeps_its_title_and_the_view(self):
+        self.turn('where is the remote control')
+        conv = self.controller.conversation
+        self.controller.new_conversation()
+        shown = len(self.view.named('conversation_changed'))
+        self.assertTrue(self.titled(conv, 'where is the'))
+        self.assertEqual(len(self.view.named('conversation_changed')), shown,
+                         'the view shows another conversation')
+
+
 class RichRepliesTest(ControllerCase):
     """Reasoning, retries, attached files, tool images and the model, with Claude."""
 
@@ -234,6 +277,9 @@ class RichRepliesTest(ControllerCase):
         self.assertEqual(self.controller.conversation.items[1]['text'], thought)
         self.assertEqual(''.join(c[0] for c in self.view.named('append_thinking')), thought)
         self.assertEqual(len(self.view.named('begin_thinking')), len(self.view.named('end_thinking')))
+        seconds = self.controller.conversation.items[1]['seconds']
+        self.assertIsInstance(seconds, int)
+        self.assertEqual(self.view.named('end_thinking')[-1], (seconds,), 'how long it took')
 
     def test_retry_sends_the_last_message_again(self):
         self.turn('FLAKY')
@@ -437,6 +483,7 @@ class CodexControllerTest(ControllerCase):
         self.turn('THINK')
         thinking = dict(self.controller.conversation.items[1])
         self.assertIsInstance(thinking.pop('time'), int)
+        self.assertIsInstance(thinking.pop('seconds'), int)
         self.assertEqual(thinking, {'kind': 'thinking', 'text': '**Looking** at it carefully.'})
         reply = self.controller.conversation.items[-1]
         self.assertEqual(reply['kind'], 'assistant')

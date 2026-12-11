@@ -52,6 +52,15 @@ def markup_label(markup, css=None):
     return label
 
 
+def keycaps(accel):
+    """The shortcut drawn as keys (libadwaita 1.8+), or as text."""
+    if accel and hasattr(Adw, 'ShortcutLabel'):
+        return Adw.ShortcutLabel(accelerator=accel, valign=Gtk.Align.CENTER)
+    ok, keyval, mods = Gtk.accelerator_parse(accel) if accel else (False, 0, 0)
+    return Gtk.Label(label=Gtk.accelerator_get_label(keyval, mods) if ok else '',
+                     css_classes=['dim-label'])
+
+
 def copy_button(text, tooltip='Copiar'):
     button = Gtk.Button(icon_name='edit-copy-symbolic', tooltip_text=tooltip,
                         halign=Gtk.Align.END, valign=Gtk.Align.START,

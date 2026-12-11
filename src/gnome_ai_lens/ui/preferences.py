@@ -220,6 +220,13 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
     def _history_group(self):
         group = Adw.PreferencesGroup(title='Historial')
+        titles = Adw.SwitchRow(title='Títulos breves',
+                               subtitle='Después de la primera respuesta, el asistente le pone '
+                                        'un título a la conversación. Usa unos pocos tokens.',
+                               active=bool(self._config.get('smart_titles')))
+        titles.connect('notify::active', lambda row, _p: self._set_now('smart_titles',
+                                                                       row.get_active()))
+        group.add(titles)
         folder = str(self._window.history.directory)
         location = Adw.ActionRow(title='Carpeta', subtitle=home_short(folder))
         open_folder = Gtk.Button(icon_name='folder-open-symbolic', tooltip_text='Abrir carpeta',
@@ -239,6 +246,11 @@ class PreferencesDialog(Adw.PreferencesDialog):
             self._config[key] = value
             self._changed = True
             save_config(self._config, self._window.config_path)
+
+    def _set_now(self, key, value):
+        """A setting read when it is used: nothing to restart."""
+        self._config[key] = value
+        save_config(self._config, self._window.config_path)
 
     def _set_idle(self, minutes):
         """No restart needed: the new timeout applies from the next turn."""

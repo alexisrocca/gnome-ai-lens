@@ -16,6 +16,8 @@ network and no cost:
 - Answers get_context_usage (more tokens with each message), get_settings and
   apply_flag_settings (effortLevel; the default is "high", or --effort), and sends
   a rate_limit_event before each reply.
+- With --no-session-persistence (a title, conversation/titles.py) it answers once in
+  plain text: "Título: «<the first three words of the message>»." (to be cleaned up).
 - FAKE_CLAUDE_LOG=<file> records the arguments of each run (one JSON line) and
   stores each session's messages in <file>.sessions.json, so --resume remembers
   earlier messages like the real one: HISTORY replies with the session's previous messages.
@@ -28,6 +30,11 @@ import uuid
 
 MISSING_SESSION = '00000000-0000-0000-0000-000000000000'
 args = sys.argv[1:]
+if '--no-session-persistence' in args:
+    prompt = sys.stdin.read()
+    message = prompt.split('<mensaje>\n', 1)[-1].split('\n', 1)[0]
+    print(f"Título: «{' '.join(message.split()[:3])}».")
+    sys.exit(0)
 if os.environ.get('FAKE_CLAUDE_LOG'):
     with open(os.environ['FAKE_CLAUDE_LOG'], 'a') as log:
         log.write(json.dumps(args) + '\n')

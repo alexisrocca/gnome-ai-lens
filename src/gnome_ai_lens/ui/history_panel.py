@@ -80,6 +80,15 @@ class HistoryPanel(Adw.Bin):
             row = row.get_next_sibling()
         return rows
 
+    def recent(self, count):
+        """The latest `count` conversations, newest first (whatever the search shows)."""
+        found, row = [], self._list.get_first_child()
+        while row and len(found) < count:
+            if isinstance(row, HistoryRow):
+                found.append(row.conversation)
+            row = row.get_next_sibling()
+        return found
+
     @property
     def query(self):
         """What the history search is filtering by ('' for nothing)."""

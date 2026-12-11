@@ -12,6 +12,8 @@ Reproduces what the real Codex app server does in the parts GNOME AI Lens uses
   replies according to the decision; with SLOW it waits for turn/interrupt.
 - THINK streams a reasoning summary before replying; PLAN updates the turn plan.
 - model/list offers two models.
+- `codex exec` (a title, conversation/titles.py) writes the first three words of the
+  message, in bold, to the file of --output-last-message.
 - After each reply: thread/tokenUsage/updated (more tokens with each message) and
   account/rateLimits/updated.
 - FAKE_CODEX_LOG=<file> records every message received (one JSON line) and stores
@@ -133,6 +135,15 @@ def turn(thread_id, turn_id, text, images):
         'id': turn_id, 'status': status, 'error': None, 'items': []}})
 
 
+def title(argv):
+    """`codex exec` for a title (conversation/titles.py): the answer goes to the file of
+    --output-last-message."""
+    prompt = sys.stdin.read()
+    message = prompt.split('<mensaje>\n', 1)[-1].split('\n', 1)[0]
+    with open(argv[argv.index('--output-last-message') + 1], 'w') as file:
+        file.write(f"**{' '.join(message.split()[:3])}**\n")
+
+
 def main():
     current = None   # (generator, what it waits for, server request id)
     for line in sys.stdin:
@@ -200,4 +211,7 @@ def main():
         current = (generator, wait, server_id)
 
 
-main()
+if sys.argv[1:2] == ['exec']:
+    title(sys.argv)
+else:
+    main()
