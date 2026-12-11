@@ -762,6 +762,8 @@ window.immersive bottom-sheet > dimming {
 
 .close-hint {
   color: rgb(255 255 255 / 60%);
+  /* Inset as the selector's text is, on the other side (.status-button > button). */
+  margin-right: 8px;
 }
 
 /* The history comes in from the edge, each conversation in a bubble. It darkens the
