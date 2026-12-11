@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+- **Animaciones de la vista inmersiva, en cascada:** la vista entra con una curva que
+  llega rápido y se asienta despacio, y el contenido llega detrás, escalonado: el campo de
+  texto, los globos desde el último hacia arriba y el encabezado, cada uno con un
+  desplazamiento propio y sin cambiar de tamaño (antes, los globos aparecían con un
+  pequeño rebote de escala que desenfocaba el texto). Al cerrarse, primero se retira el
+  contenido y luego la vista sale por el borde.
+
 - **Captura en la vista inmersiva:** una captura hecha con Super+Shift+A (o desde el
   ícono del panel) se adjunta en la vista inmersiva, salvo que el chat ya esté abierto en
   su ventana. Una captura pedida desde el chat vuelve, como antes, adonde se pidió.

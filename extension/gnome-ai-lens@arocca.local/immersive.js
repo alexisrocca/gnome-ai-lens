@@ -26,9 +26,12 @@ const IMMERSIVE_TITLE = 'GNOME AI Lens · Vista inmersiva';
 // the shade takes the rest. Small or scaled screens get a narrower one, so that it
 // does not cover most of them.
 const SIZES = [[1600, 1000], [1200, 800], [0, 620]];
-const ENTER_TIME = 380;        // ms of the slide in
-const FADE_IN_TIME = 120;      // ms of the fade at its start
-const LEAVE_TIME = 180;        // ms of the slide out (shorter than the way in)
+// The way in arrives fast and settles slowly (exponential ease out, close to Material's
+// emphasized decelerate); the app's content arrives behind it, in layers. The way out
+// accelerates, once the app has taken the content away.
+const ENTER_TIME = 440;        // ms of the slide in
+const FADE_IN_TIME = 90;       // ms of the fade at its start
+const LEAVE_TIME = 220;        // ms of the slide out (shorter than the way in)
 const CONFIGURES = GObject.signal_lookup('configure', Meta.Window) !== 0;  // GNOME 51+
 
 function isImmersive(win) {
@@ -124,7 +127,7 @@ function slideIn(actor) {
     actor.ease({
         translation_x: 0,
         duration: ENTER_TIME,
-        mode: Clutter.AnimationMode.EASE_OUT_QUINT,
+        mode: Clutter.AnimationMode.EASE_OUT_EXPO,
         onStopped: unclip,
     });
 }

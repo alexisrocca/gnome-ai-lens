@@ -38,8 +38,10 @@ La **vista inmersiva** muestra el chat completo sobre el borde derecho de la pan
 con cada parte de la conversación en un globo. Su estilo se elige en Preferencias →
 Apariencia: un panel esmerilado que desenfoca lo que queda detrás (en GNOME 51 o
 posterior) o un degradado que se oscurece hacia el borde, sin desenfoque. Su ancho se adapta al ancho lógico de la
-pantalla, de modo que en pantallas chicas o con escalado no cubre la mayor parte. Entra deslizándose desde fuera del borde y sale de la misma forma (el degradado, en
-cambio, aparece con un fundido en su lugar), mientras los globos aparecen uno tras otro desde el último mensaje, y ofrece las funciones de la ventana: historial (que se
+pantalla, de modo que en pantallas chicas o con escalado no cubre la mayor parte. Entra deslizándose desde fuera del borde, con el contenido en cascada detrás: el campo
+de texto, los globos desde el último mensaje y el encabezado (el degradado, en cambio,
+aparece con un fundido en su lugar). Al cerrarse, primero se retira el contenido y luego
+la vista sale por el borde. Ofrece las funciones de la ventana: historial (que se
 abre desde la derecha, también en globos), búsqueda, adjuntos, permisos, modelo y
 esfuerzo. Su encabezado solo tiene los botones de nueva conversación, historial y *Abrir
 en una ventana*; el menú (exportar, Preferencias, salir) está en la ventana. No se puede arrastrar, maximizar ni acoplar como una ventana: siempre vuelve al

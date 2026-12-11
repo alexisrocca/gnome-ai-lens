@@ -215,6 +215,10 @@ class LensWindow(Adw.ApplicationWindow):
     # --- the immersive view borrows the content
 
     @property
+    def header(self):
+        return self._header
+
+    @property
     def host(self):
         """The window showing the chat: this one, or the immersive view."""
         return self._toasts.get_root() or self

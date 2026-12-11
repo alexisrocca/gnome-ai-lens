@@ -7,9 +7,11 @@ same. Each part of the conversation, and of the history, is shown as a bubble.
 
 GNOME Shell (the extension) docks the window to the right edge at the height of the
 screen, which a Wayland app cannot do by itself, and slides it in from beyond the
-edge and back out (it finds it by its title, IMMERSIVE_TITLE). Here the bubbles pop
-in over the slide, from the latest one up, and the shade (in its look of that name)
-fades in where it is, instead of sliding in with the chat (CSS, style.css). The window cannot be dragged.
+edge and back out (it finds it by its title, IMMERSIVE_TITLE). Here the content
+arrives behind it, in layers (a cascade): the composer, then the bubbles from the latest
+one up, then the header, each one sliding in a bit further than the window and with no
+change of size; the shade (in its look of that name) fades in where it is. On the way
+out the content leaves first, and then the window slides out (CSS, style.css). The window cannot be dragged.
 """
 
 import time
@@ -27,10 +29,12 @@ SMALL_VIEW, SMALL_CONTENT = 700, 400
 WIDE_VIEW, WIDE_CONTENT = 900, 560
 STYLES = ('frosted', 'shade')  # config 'immersive_style'; CSS classes of the window
 RECENT = 30 * 60       # seconds after closing the chat during which it is continued
-POPS = 6               # bubbles that pop in, one after the other
-POP = 320              # ms of a bubble's pop (style.css: immersive-pop)
-POP_START, POP_STEP = 180, 45  # ms before the first bubble and between bubbles (pop-N)
-SHADE_IN = 220          # ms until the shade has faded in (style.css: .shade-in)
+POPS = 6               # bubbles that come in, one after the other
+POP = 460              # ms of each one's way in (style.css: immersive-enter)
+POP_START, POP_STEP = 100, 40  # ms before the first bubble and between bubbles (pop-N)
+HEADER_IN = 220        # ms before the header comes in (the composer: 60; style.css)
+SHADE_IN = 60 + 300    # ms until the shade has faded in (style.css: .shade-in)
+LEAVE = 100            # ms the content takes to leave before the window goes (.leaving)
 
 
 def after_drawn(window, delay, callback):
@@ -44,23 +48,29 @@ def after_drawn(window, delay, callback):
         handler = window.connect('map', lambda w: w.disconnect(handler) or drawn())
 
 
-def pop_in(widgets, window, now=False):
-    """Pop these widgets in, one after the other, the first one first (style.css: .pop,
-    .pop-N): once the window has slid in for the most part (POP_START), or now. The
-    classes go once the animations are over, counted from when the window is drawn."""
-    widgets = list(widgets)[:POPS]
-    classes = ['pop', 'pop-now'] if now else ['pop']
-    start = 0 if now else POP_START
-    for index, widget in enumerate(widgets):
-        for name in (*classes, f'pop-{index}'):
+def animate(classes, window, length):
+    """Give these widgets these CSS classes ({widget: [class…]}) until `length` ms after
+    the window is drawn, when their animations are over."""
+    for widget, names in classes.items():
+        for name in names:
             widget.add_css_class(name)
 
     def done():
-        for index, widget in enumerate(widgets):
-            for name in (*classes, f'pop-{index}'):
+        for widget, names in classes.items():
+            for name in names:
                 widget.remove_css_class(name)
 
-    after_drawn(window, start + POP_STEP * POPS + POP + 60, done)
+    after_drawn(window, length + 60, done)
+
+
+def pop_in(widgets, window, now=False):
+    """Bring these widgets in, one after the other, the first one first (style.css:
+    .pop, .pop-N): behind the window as it slides in (from POP_START), or now."""
+    classes = ['pop', 'pop-now'] if now else ['pop']
+    start = 0 if now else POP_START
+    widgets = list(widgets)[:POPS]
+    animate({widget: [*classes, f'pop-{index}'] for index, widget in enumerate(widgets)},
+            window, start + POP_STEP * POPS + POP)
 
 
 def drags_window(widget):
@@ -121,6 +131,9 @@ class ImmersiveView(Adw.Window):
         chat.connect_conversation_shown(self._on_conversation)
         chat.connect_appearance_changed(self.apply_style)
         self.apply_style()
+        self._leaving = 0  # the timeout that ends the content's way out
+        self._painted = 0  # the tick callback that hides it once it is shown so
+        self.connect('close-request', self._on_close_request)
         self.connect('notify::visible', lambda w, _p: w.get_visible() or w._on_hidden())
 
     @staticmethod
@@ -158,6 +171,7 @@ class ImmersiveView(Adw.Window):
 
     def open(self):
         if self.get_visible():
+            self._stay()
             self.present()
             return
         chat = self.chat
@@ -165,9 +179,10 @@ class ImmersiveView(Adw.Window):
             chat.new_conversation()
         chat.set_visible(False)
         chat.lend_content(self._slot)
-        pop_in(chat.bubbles(POPS), self)  # before the first frame: they start out of sight
-        self._shade.add_css_class('shade-in')
-        after_drawn(self, SHADE_IN + 60, lambda: self._shade.remove_css_class('shade-in'))
+        # Before the first frame: they start out of sight.
+        pop_in(chat.bubbles(POPS), self)
+        animate({chat.composer: ['pop', 'enter-composer'], chat.header: ['pop', 'enter-header'],
+                 self._shade: ['shade-in']}, self, max(HEADER_IN + POP, SHADE_IN))
         self.present()
         chat.focus_input()
 
@@ -184,7 +199,54 @@ class ImmersiveView(Adw.Window):
         if drags_window(self.pick(x, y, Gtk.PickFlags.DEFAULT)):
             gesture.set_state(Gtk.EventSequenceState.CLAIMED)
 
+    def _on_close_request(self, _window):
+        """Closing (Esc, a click outside, the shortcut): the content leaves first, then
+        the window hides and GNOME Shell slides it out. Anything else that hides it (the
+        window taking the chat back, a capture) does it at once."""
+        if self._leaving or self._painted:
+            return True  # already on its way out
+        if not self.get_mapped() or not Gtk.Settings.get_default().props.gtk_enable_animations:
+            return False  # hidden at once (hide_on_close)
+        self.add_css_class('leaving')
+        self._leaving = GLib.timeout_add(LEAVE, self._left)
+        return True
+
+    def _left(self):
+        """The content has left: its end state is drawn (set, not left to the animation's
+        last frame, which GTK may skip), and the window hides on the next frame, once the
+        compositor has the one without content: GNOME Shell slides out the last one."""
+        self._leaving = 0
+        self.remove_css_class('leaving')
+        self.add_css_class('left')
+        frames = []
+
+        def tick(_widget, _clock):
+            frames.append(True)
+            if len(frames) < 2:
+                return GLib.SOURCE_CONTINUE  # this frame draws it
+            self._painted = 0
+            self.set_visible(False)
+            return GLib.SOURCE_REMOVE
+
+        self._painted = self.add_tick_callback(tick)
+        return GLib.SOURCE_REMOVE
+
+    def _stop_painted(self):
+        if self._painted:
+            self.remove_tick_callback(self._painted)
+            self._painted = 0
+
+    def _stay(self):
+        """Opened again while leaving (or hidden): it stays as it is."""
+        if self._leaving:
+            GLib.source_remove(self._leaving)
+            self._leaving = 0
+        self._stop_painted()
+        self.remove_css_class('leaving')
+        self.remove_css_class('left')
+
     def _on_hidden(self):
+        self._stay()
         if self.chat.chat.get_root() is self:
             self.chat.take_content_back()
             self.chat.hidden_at = time.monotonic()

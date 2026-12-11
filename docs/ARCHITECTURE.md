@@ -94,9 +94,22 @@ de cierre de GNOME Shell: modifica sus transiciones (sin reducción de escala, c
 al final) y le agrega el deslizamiento hacia el borde, de modo que GNOME Shell lo termina y
 libera el actor como de costumbre. Antes de una captura, `settle()` concluye una salida en
 curso para que no aparezca en la imagen. Con la reducción de movimiento activada, solo
-aplica el fundido. La aplicación únicamente anima la aparición de los globos y, en el
-estilo de degradado, la del degradado, que no se desliza con el chat: aparece con un
-fundido rápido en su lugar. El degradado es una sola capa del ancho de la ventana, que se
+aplica el fundido. El deslizamiento de entrada llega rápido y se asienta despacio
+(`EASE_OUT_EXPO`, 440 ms); el de salida acelera (`EASE_IN_QUAD`, 220 ms).
+
+La aplicación anima el contenido en cascada detrás de la ventana: el campo de texto, los
+globos desde el último hacia arriba y el encabezado llegan escalonados, cada uno
+desplazándose un poco más que la ventana y con la misma curva, sin cambiar de tamaño
+(`pop_in` y `animate` en `ui/immersive.py`, con animaciones CSS). En el estilo de
+degradado, este no se desliza con el chat: aparece con un fundido en su lugar. Al
+cerrarse con Esc, con un clic fuera del chat o con el atajo, primero se retira el
+contenido (clase `leaving`), luego se dibuja su estado final (clase `left`) y la ventana
+se oculta en el cuadro siguiente, cuando el compositor ya recibió el cuadro sin
+contenido: GNOME Shell desliza hacia afuera ese último cuadro. El estado final se fija en
+lugar de depender del último cuadro de la animación, y su opacidad es 0,01 y no 0, porque
+GTK 4.24 no vuelve a dibujar un widget cuya opacidad llega a 0 y conserva lo último que
+dibujó. Lo que oculta la vista por otros motivos (el paso a la ventana, una captura) lo
+hace de inmediato. El degradado es una sola capa del ancho de la ventana, que se
 oscurece hasta el chat y es uniforme debajo de él; dos capas contiguas mostrarían una
 línea entre ambas con escalado fraccionario. El mismo enfoque utiliza la extensión
 ddterm.

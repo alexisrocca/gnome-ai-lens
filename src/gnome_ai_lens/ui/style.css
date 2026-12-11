@@ -543,8 +543,8 @@ window.immersive.shade .immersive-backdrop {
                                     rgb(0 0 0 / 82.0%) 100%);
 }
 
-/* The shade does not slide in with the chat: it fades in where it is (immersive.py:
-   SHADE_IN). */
+/* The shade does not slide in with the chat: it fades in where it is, a little after
+   the window starts (immersive.py: SHADE_IN). */
 @keyframes immersive-shade-in {
   from {
     opacity: 0;
@@ -555,7 +555,7 @@ window.immersive.shade .immersive-backdrop {
 }
 
 window.immersive.shade .immersive-backdrop.shade-in {
-  animation: immersive-shade-in 220ms ease-out both;
+  animation: immersive-shade-in 300ms ease 60ms both;
 }
 
 /* A dialog over the view (Preferences…) does not dim it: the dimming would cover the
@@ -649,41 +649,75 @@ window.immersive bottom-sheet > dimming {
   color: var(--accent-fg-color);
 }
 
-/* GNOME Shell (the extension) slides the window in from beyond the edge, and back
-   out; over the way in the bubbles pop in, from the latest one up (immersive.py: POP,
-   POP_START, POP_STEP). Conversations shown later, and the history, pop in at once
-   (pop-now). */
-@keyframes immersive-pop {
-  0% {
+/* A cascade. GNOME Shell (the extension) slides the window in from beyond the edge;
+   behind it the content arrives in layers, each part sliding in a bit further than the
+   window and with the same curve (it arrives fast and settles slowly), with no change
+   of size: the composer, the bubbles from the latest one up and the header
+   (immersive.py: POP, POP_START, POP_STEP, HEADER_IN). Conversations shown later, and
+   the history, come in at once (pop-now). On the way out the content leaves first
+   (.leaving, immersive.py: LEAVE), and then the window slides out. */
+@keyframes immersive-enter {
+  from {
     opacity: 0;
-    transform: scale(0.9);
+    transform: translateX(64px);
   }
-  35% {
-    opacity: 1;
-  }
-  65% {
-    transform: scale(1.02);
-  }
-  100% {
+  to {
     opacity: 1;
     transform: none;
   }
 }
 
 window.immersive .pop {
-  animation: immersive-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation: immersive-enter 460ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
 }
 
-window.immersive .pop-0 { animation-delay: 180ms; }
-window.immersive .pop-1 { animation-delay: 225ms; }
-window.immersive .pop-2 { animation-delay: 270ms; }
-window.immersive .pop-3 { animation-delay: 315ms; }
-window.immersive .pop-4 { animation-delay: 360ms; }
-window.immersive .pop-5 { animation-delay: 405ms; }
+window.immersive .enter-composer { animation-delay: 60ms; }
+window.immersive .enter-header { animation-delay: 220ms; }
+
+window.immersive .pop-0 { animation-delay: 100ms; }
+window.immersive .pop-1 { animation-delay: 140ms; }
+window.immersive .pop-2 { animation-delay: 180ms; }
+window.immersive .pop-3 { animation-delay: 220ms; }
+window.immersive .pop-4 { animation-delay: 260ms; }
+window.immersive .pop-5 { animation-delay: 300ms; }
 
 window.immersive .pop-now.pop-0 { animation-delay: 0ms; }
-window.immersive .pop-now.pop-1 { animation-delay: 45ms; }
-window.immersive .pop-now.pop-2 { animation-delay: 90ms; }
-window.immersive .pop-now.pop-3 { animation-delay: 135ms; }
-window.immersive .pop-now.pop-4 { animation-delay: 180ms; }
-window.immersive .pop-now.pop-5 { animation-delay: 225ms; }
+window.immersive .pop-now.pop-1 { animation-delay: 40ms; }
+window.immersive .pop-now.pop-2 { animation-delay: 80ms; }
+window.immersive .pop-now.pop-3 { animation-delay: 120ms; }
+window.immersive .pop-now.pop-4 { animation-delay: 160ms; }
+window.immersive .pop-now.pop-5 { animation-delay: 200ms; }
+
+/* It ends at 0.01, invisible: GTK (4.24) does not redraw a widget whose opacity
+   reaches 0, and what was drawn last stays on the window. */
+@keyframes immersive-leave {
+  to {
+    opacity: 0.01;
+    transform: translateX(32px);
+  }
+}
+
+@keyframes immersive-fade-out {
+  to {
+    opacity: 0.01;
+  }
+}
+
+window.immersive.leaving .immersive-content {
+  animation: immersive-leave 100ms cubic-bezier(0.32, 0, 0.67, 0) both;
+}
+
+window.immersive.shade.leaving .immersive-backdrop {
+  animation: immersive-fade-out 100ms cubic-bezier(0.32, 0, 0.67, 0) both;
+}
+
+/* Where it ends, drawn before the window goes. The frosted panel stays, and slides
+   out with the window. */
+window.immersive.left .immersive-content {
+  opacity: 0.01;
+  transform: translateX(32px);
+}
+
+window.immersive.shade.left .immersive-backdrop {
+  opacity: 0.01;
+}

@@ -832,7 +832,9 @@ def step_immersive_open(app, win):
     win.set_visible(False)
     app.toggle_immersive()
     check(win.chat.last().has_css_class('pop-0') and not win.chat.last().has_css_class('pop-now'),
-          'its bubbles pop in from the latest one up, once it has slid in')
+          'its bubbles come in behind it, from the latest one up')
+    check(win.composer.has_css_class('enter-composer') and win.header.has_css_class('enter-header'),
+          'and so do the composer and the header')
     check(app.immersive._shade.has_css_class('shade-in'), 'the shade fades in where it is')
     return True
 
@@ -938,11 +940,16 @@ def step_immersive_sent(app, win):
           and win.conversation.items[-1]['kind'] == 'assistant', 'and the reply arrives there')
     render(view, 'inmersiva.png', app_backdrop())
     view.close()
-    check(not view.get_visible(), 'closing hides it at once (GNOME Shell slides it out)')
+    check(view.get_visible() and view.has_css_class('leaving'),
+          'closing takes the content away first')
     return True
 
 
 def step_immersive_closed(app, win):
+    view = app.immersive
+    if view.get_visible():
+        return False  # the content is leaving
+    check(not view.has_css_class('leaving'), 'and then it hides (GNOME Shell slides it out)')
     check(win.chat.get_root() is win and not win.get_visible()
           and win._split.get_sidebar_position() == Gtk.PackType.START
           and win.history_panel.header.get_decoration_layout() is None
