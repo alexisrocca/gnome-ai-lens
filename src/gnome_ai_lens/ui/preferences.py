@@ -151,7 +151,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         return group
 
     def _shortcuts_group(self):
-        group = Adw.PreferencesGroup(title='Atajos de teclado')
+        group = Adw.PreferencesGroup(title='Atajos')
         settings = extension_settings()
         if settings is None:
             group.add(Adw.ActionRow(title='La extensión no está instalada',
@@ -167,6 +167,12 @@ class PreferencesDialog(Adw.PreferencesDialog):
                         ShortcutDialog(title, lambda a: self._set_shortcut(settings, key, label, a))
                         .present(self))
             group.add(row)
+        if settings.props.settings_schema.has_key('hot-corner'):  # an older extension lacks it
+            corner = Adw.SwitchRow(title='Esquina inferior derecha',
+                                   subtitle='Empujar el puntero contra la esquina abre la vista inmersiva')
+            settings.bind('hot-corner', corner, 'active', Gio.SettingsBindFlags.DEFAULT)
+            group.add(corner)
+            self._corner_row = corner
         return group
 
     def _history_group(self):

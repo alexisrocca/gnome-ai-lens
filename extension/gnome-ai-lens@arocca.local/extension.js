@@ -8,6 +8,7 @@
 //   windows.js    open windows: list, capture one, capture the whole screen
 //   launcher.js   launches the app with an activation token
 //   immersive.js  docks the app's immersive view to the right edge (the chat shortcut)
+//   hotcorner.js  the bottom-right corner of the screen opens it too
 //   indicator.js  panel icon and menu
 //
 // The app talks to it over D-Bus (local.arocca.GnomeAILensShell): Capture() for its
@@ -25,6 +26,7 @@ import {captureArea} from './capture.js';
 import {createIndicator} from './indicator.js';
 import {launch} from './launcher.js';
 import {placeImmersive} from './immersive.js';
+import {watchCorners} from './hotcorner.js';
 import {captureScreen, captureWindow, checkCaller, listWindows} from './windows.js';
 
 const BUS_NAME = 'local.arocca.GnomeAILensShell';
@@ -76,6 +78,7 @@ export default class GnomeAILensExtension extends Extension {
         Main.wm.addKeybinding('capture-shortcut', this._settings, flags, modes, () => this.capture());
         Main.wm.addKeybinding('chat-shortcut', this._settings, flags, modes, () => launch(['--immersive']));
         this._immersive = placeImmersive();
+        this._corners = watchCorners(this._settings, () => launch(['--immersive']));
 
         this._dbus = Gio.DBusExportedObject.wrapJSObject(DBUS_IFACE, {
             Capture: () => {
@@ -103,6 +106,8 @@ export default class GnomeAILensExtension extends Extension {
     disable() {
         for (const key of SHORTCUTS)
             Main.wm.removeKeybinding(key);
+        this._corners?.destroy();
+        this._corners = null;
         this._immersive?.stop();
         this._immersive = null;
         if (this._busName) {

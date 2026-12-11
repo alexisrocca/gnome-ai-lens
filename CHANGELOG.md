@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## Sin publicar
+
+- **Esquina inferior derecha:** llevar el puntero a la esquina inferior derecha de la
+  pantalla y empujarlo contra ella abre la vista inmersiva, como la esquina superior
+  izquierda abre la vista de actividades. Funciona como la esquina de GNOME Shell (con
+  barreras de presión, de modo que pasar cerca no la activa), no actúa sobre una ventana a
+  pantalla completa ni mientras se arrastra algo, y se desactiva en Preferencias → Atajos.
+
 ## 0.8.0
 
 - **Vista inmersiva** (Super+Shift+C): el chat completo en el borde derecho de la

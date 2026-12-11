@@ -231,6 +231,11 @@ def step_wide(app, win):
 
 def step_preferences(app, win):
     render(app.prefs, 'preferencias.png')
+    from gnome_ai_lens.desktop.shortcuts import extension_settings
+    settings = extension_settings()  # the installed extension's, if any: only read
+    if settings and settings.props.settings_schema.has_key('hot-corner'):
+        check(app.prefs._corner_row.get_active() == settings.get_boolean('hot-corner'),
+              'the bottom-right corner is shown, and can be turned off, in Preferences')
     app.prefs._set('model', 'haiku')
     app.prefs._set_tools(['Bash'], True)
     app.prefs.close()

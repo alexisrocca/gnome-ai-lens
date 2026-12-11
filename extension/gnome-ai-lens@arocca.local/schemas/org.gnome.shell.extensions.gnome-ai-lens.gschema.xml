@@ -10,5 +10,9 @@
       <default><![CDATA[['<Super><Shift>c']]]></default>
       <summary>Abrir la vista inmersiva (o cerrar el chat si está al frente)</summary>
     </key>
+    <key name="hot-corner" type="b">
+      <default>true</default>
+      <summary>Abrir la vista inmersiva al empujar el puntero contra la esquina inferior derecha</summary>
+    </key>
   </schema>
 </schemalist>

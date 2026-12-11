@@ -29,6 +29,11 @@ API: utiliza el plan contratado de Claude o de ChatGPT.
 
 El ícono del panel ofrece las mismas acciones y la opción de iniciar una conversación nueva.
 
+La vista inmersiva también se abre al llevar el puntero a la **esquina inferior derecha** de
+la pantalla y empujarlo contra ella, del mismo modo que la esquina superior izquierda abre
+la vista de actividades; volver a hacerlo la cierra. Basta con pasar cerca de la esquina
+para que no se active. Se desactiva en Preferencias → Atajos.
+
 La **vista inmersiva** muestra el chat completo sobre el borde derecho de la pantalla,
 con cada parte de la conversación en un globo. Su estilo se elige en Preferencias →
 Apariencia: un panel esmerilado que desenfoca lo que queda detrás (en GNOME 51 o

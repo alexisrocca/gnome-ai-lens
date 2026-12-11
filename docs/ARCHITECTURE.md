@@ -72,8 +72,17 @@ La extensión sigue el mismo criterio: `capture.js` (selección y captura de la 
 (ubicación de la vista inmersiva contra el borde derecho y a la altura de la pantalla, que
 una aplicación de Wayland no puede fijar por sí misma, y sus animaciones de entrada y
 salida; la
-reconoce por el identificador de la aplicación y el título de la ventana), `indicator.js`
-(ícono y menú del panel) y `extension.js`, que únicamente los conecta.
+reconoce por el identificador de la aplicación y el título de la ventana), `hotcorner.js`
+(la esquina inferior derecha, que abre la vista inmersiva), `indicator.js` (ícono y menú
+del panel) y `extension.js`, que únicamente los conecta.
+
+`hotcorner.js` reproduce la esquina activa de GNOME Shell (`ui/layout.js`): dos barreras
+del puntero (`Meta.Barrier`) a lo largo de los bordes, junto a la esquina, y un
+`Layout.PressureBarrier` que la activa cuando el puntero empuja contra ellas lo
+suficiente, no cuando solo pasa cerca. Solo crea las esquinas del escritorio completo: no
+donde otra pantalla continúa a la derecha o debajo. Se reconstruye cuando cambian las
+pantallas o la clave `hot-corner` de la configuración de la extensión, que Preferencias
+expone como un interruptor.
 
 En GNOME 51, `immersive.js` fija la posición y el tamaño de la vista inmersiva con la
 señal `configure` de `MetaWindow`, antes de que se dibuje el primer cuadro, de modo que la

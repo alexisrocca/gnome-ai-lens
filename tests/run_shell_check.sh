@@ -157,7 +157,44 @@ if [[ -n $place ]] && (( x + w == 1280 && y > 0 && y < 60 && y + h == 800 )); th
 else
   fail "the immersive view is not docked: ${place:-not placed}"
 fi
-kill %1 %2 %3 2>/dev/null || true
+kill %2 %3 %4 2>/dev/null || true  # the test windows (%1 is GNOME Shell)
+
+# The bottom-right corner: pushing the pointer against it opens the immersive view, as
+# GNOME Shell's top-left corner opens the overview. The pointer moves as a remote
+# desktop session would move it (Mutter's RemoteDesktop input).
+push_pointer() {
+  python3 - "$@" <<'PY'
+import sys, time
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+def call(path, iface, method, params=None):
+    return bus.call_sync('org.gnome.Mutter.RemoteDesktop', path, iface, method, params, None,
+                         Gio.DBusCallFlags.NONE, 5000).unpack()
+session, = call('/org/gnome/Mutter/RemoteDesktop', 'org.gnome.Mutter.RemoteDesktop', 'CreateSession')
+iface = 'org.gnome.Mutter.RemoteDesktop.Session'
+call(session, iface, 'Start')
+dx, dy, steps = (float(a) for a in sys.argv[1:])
+for _ in range(int(steps)):
+    call(session, iface, 'NotifyPointerMotionRelative', GLib.Variant('(dd)', (dx, dy)))
+    time.sleep(0.016)
+time.sleep(0.5)
+call(session, iface, 'Stop')
+PY
+}
+: > "$root/calls.log"
+# To the top-left corner, then across the screen, without pushing.
+push_pointer -40 -40 40 2>"$root/push.err" ||
+  { fail "could not move the pointer: $(tail -1 "$root/push.err")"; exit 1; }
+push_pointer 40 0 40
+corner_calls=$(cat "$root/calls.log")
+push_pointer 0 40 40  # down the right edge, into the corner and against it
+for _ in $(seq 8); do [[ -s "$root/calls.log" && $(cat "$root/calls.log") != "$corner_calls" ]] && break; sleep 0.25; done
+corner_calls=$(cat "$root/calls.log")
+if [[ $corner_calls == *"--immersive"* && $(grep -c -- '--immersive' <<< "$corner_calls") == 1 ]]; then
+  pass "pushing against the bottom-right corner opens the immersive view, once"
+else
+  fail "the bottom-right corner did not open the immersive view: ${corner_calls:-nothing launched}"
+fi
 
 if grep -qiE "JS ERROR|gnome-ai-lens@arocca.local.*(error|warning)|Gjs-WARNING" "$root/shell.log"; then
   fail "errors in the GNOME Shell log:"; grep -iE "JS ERROR|Gjs-WARNING" "$root/shell.log" | head
