@@ -195,6 +195,36 @@ if [[ $corner_calls == *"--immersive"* && $(grep -c -- '--immersive' <<< "$corne
 else
   fail "the bottom-right corner did not open the immersive view: ${corner_calls:-nothing launched}"
 fi
+# Another corner, chosen in Preferences: the bottom-left one, and not the bottom-right one.
+gsettings --schemadir "$root/data/gnome-shell/extensions/$UUID/schemas" \
+  set org.gnome.shell.extensions.gnome-ai-lens hot-corner-position bottom-left
+sleep 1
+push_pointer -40 -40 5  # out of the bottom-right corner, then against it again
+push_pointer 40 40 10
+sleep 0.5
+if [[ $(grep -c -- '--immersive' "$root/calls.log") == 1 ]]; then
+  pass "once another corner is chosen, the bottom-right one does nothing"
+else
+  fail "the bottom-right corner still opens the immersive view"
+fi
+push_pointer -40 0 40  # along the bottom edge, to the bottom-left corner and against it
+for _ in $(seq 8); do (( $(grep -c -- '--immersive' "$root/calls.log") == 2 )) && break; sleep 0.25; done
+if [[ $(grep -c -- '--immersive' "$root/calls.log") == 2 ]]; then
+  pass "and the bottom-left corner opens it"
+else
+  fail "the bottom-left corner did not open the immersive view"
+fi
+gsettings --schemadir "$root/data/gnome-shell/extensions/$UUID/schemas" \
+  set org.gnome.shell.extensions.gnome-ai-lens hot-corner-position top-right
+sleep 1
+push_pointer 40 0 40   # along the bottom edge, to the right one
+push_pointer 0 -40 40  # up the right edge, to the top-right corner and against it
+for _ in $(seq 8); do (( $(grep -c -- '--immersive' "$root/calls.log") == 3 )) && break; sleep 0.25; done
+if [[ $(grep -c -- '--immersive' "$root/calls.log") == 3 ]]; then
+  pass "and so does the top-right one, once chosen"
+else
+  fail "the top-right corner did not open the immersive view"
+fi
 
 if grep -qiE "JS ERROR|gnome-ai-lens@arocca.local.*(error|warning)|Gjs-WARNING" "$root/shell.log"; then
   fail "errors in the GNOME Shell log:"; grep -iE "JS ERROR|Gjs-WARNING" "$root/shell.log" | head

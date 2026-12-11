@@ -76,13 +76,16 @@ reconoce por el identificador de la aplicación y el título de la ventana), `ho
 (la esquina inferior derecha, que abre la vista inmersiva), `indicator.js` (ícono y menú
 del panel) y `extension.js`, que únicamente los conecta.
 
-`hotcorner.js` reproduce la esquina activa de GNOME Shell (`ui/layout.js`): dos barreras
+`hotcorner.js` reproduce la esquina activa de GNOME Shell (`ui/layout.js`), en la esquina
+que indica la clave `hot-corner-position` (inferior derecha, superior derecha o inferior
+izquierda; la superior izquierda es la de GNOME): dos barreras
 del puntero (`Meta.Barrier`) a lo largo de los bordes, junto a la esquina, y un
 `Layout.PressureBarrier` que la activa cuando el puntero empuja contra ellas lo
 suficiente, no cuando solo pasa cerca. Solo crea las esquinas del escritorio completo: no
 donde otra pantalla continúa a la derecha o debajo. Se reconstruye cuando cambian las
-pantallas o la clave `hot-corner` de la configuración de la extensión, que Preferencias
-expone como un interruptor.
+pantallas o las claves `hot-corner` y `hot-corner-position` de la configuración de la
+extensión, que Preferencias presenta como una sola lista (una de las tres esquinas o
+ninguna).
 
 En GNOME 51, `immersive.js` fija la posición y el tamaño de la vista inmersiva con la
 señal `configure` de `MetaWindow`, antes de que se dibuje el primer cuadro, de modo que la
@@ -126,8 +129,10 @@ El ancho de la ventana lo fija `immersive.js` según el ancho lógico del área 
 libadwaita, el del chat (560, 480 o 400 px), que un `Adw.Clamp` mantiene exacto aunque
 el contenido sea más ancho. La vista tiene dos estilos, que se eligen en Preferencias (clave `immersive_style` de la
 configuración) y se aplican de inmediato como clases CSS de la ventana: `frosted`, un
-panel esmerilado, y `shade`, un degradado sin desenfoque. En el estilo esmerilado, el
-desenfoque de lo que queda detrás del chat es nativo: la regla CSS `backdrop-filter`
+panel esmerilado, y `shade`, un degradado sin desenfoque. En el estilo esmerilado, la opacidad del fondo
+oscuro del panel es configurable (clave `immersive_opacity`): la vista la aplica con un
+proveedor de CSS propio, de mayor prioridad que `style.css`, que se recarga al cambiarla.
+El desenfoque de lo que queda detrás del chat es nativo: la regla CSS `backdrop-filter`
 del panel sobre el que se apoya el chat hace que GTK (4.24 o posterior) solicite al
 compositor, mediante el protocolo de Wayland `ext-background-effect-v1`, que desenfoque esa
 zona. GNOME Shell lo admite desde la versión 51 y determina la intensidad. Como el

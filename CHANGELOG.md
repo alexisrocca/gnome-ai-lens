@@ -16,11 +16,15 @@
   nueva conversación, historial y *Abrir en una ventana*. La vista se cierra con Esc, con
   un clic fuera del chat o con el mismo atajo, y el menú está en la ventana.
 
-- **Esquina inferior derecha:** llevar el puntero a la esquina inferior derecha de la
-  pantalla y empujarlo contra ella abre la vista inmersiva, como la esquina superior
-  izquierda abre la vista de actividades. Funciona como la esquina de GNOME Shell (con
-  barreras de presión, de modo que pasar cerca no la activa), no actúa sobre una ventana a
-  pantalla completa ni mientras se arrastra algo, y se desactiva en Preferencias → Atajos.
+- **Esquina activa:** llevar el puntero a la esquina inferior derecha de la pantalla y
+  empujarlo contra ella abre la vista inmersiva, como la esquina superior izquierda abre
+  la vista de actividades. Funciona como la esquina de GNOME Shell (con barreras de
+  presión, de modo que pasar cerca no la activa) y no actúa sobre una ventana a pantalla
+  completa ni mientras se arrastra algo. En Preferencias → Atajos se elige otra esquina
+  (superior derecha o inferior izquierda) o se desactiva.
+- **Opacidad del panel esmerilado:** en Preferencias → Apariencia se ajusta la opacidad del
+  fondo oscuro del panel, sobre el desenfoque (de 0 a 95 %; 58 % por omisión). Se aplica
+  de inmediato.
 
 ## 0.8.0
 

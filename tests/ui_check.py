@@ -233,9 +233,14 @@ def step_preferences(app, win):
     render(app.prefs, 'preferencias.png')
     from gnome_ai_lens.desktop.shortcuts import extension_settings
     settings = extension_settings()  # the installed extension's, if any: only read
-    if settings and settings.props.settings_schema.has_key('hot-corner'):
-        check(app.prefs._corner_row.get_active() == settings.get_boolean('hot-corner'),
-              'the bottom-right corner is shown, and can be turned off, in Preferences')
+    if settings and settings.props.settings_schema.has_key('hot-corner-position'):
+        names = [item.get_string() for item in app.prefs._corner_combo.get_model()]
+        shown = names[app.prefs._corner_combo.get_selected()]
+        expected = ({'bottom-right': 'Inferior derecha', 'top-right': 'Superior derecha',
+                     'bottom-left': 'Inferior izquierda'}[settings.get_string('hot-corner-position')]
+                    if settings.get_boolean('hot-corner') else 'Desactivada')
+        check(shown == expected and len(names) == 4,
+              'the active corner (three of them, or none) is chosen in Preferences')
     app.prefs._set('model', 'haiku')
     app.prefs._set_tools(['Bash'], True)
     app.prefs.close()
@@ -898,8 +903,15 @@ def step_immersive_wide(app, win):
     check(view.has_css_class('shade') and not view.has_css_class('frosted')
           and win.config['immersive_style'] == 'shade' and not prefs._changed,
           'choosing the shade in Preferences applies it at once, with no restart')
+    check(not prefs._opacity_scale.get_ancestor(Adw.ActionRow).get_visible(),
+          'the panel opacity is only offered for the frosted panel')
     prefs._style_row.set_selected(0)
     check(view.has_css_class('frosted'), 'and the frosted panel comes back')
+    prefs._opacity_scale.set_value(30)
+    check(win.config['immersive_opacity'] == 30 and 'rgba(0,0,0,0.3)' in view._opacity.to_string()
+          and prefs._opacity_scale.get_ancestor(Adw.ActionRow).get_visible(),
+          "its background opacity is adjustable, applied at once")
+    prefs._opacity_scale.set_value(58)
     print(f'  (immersive view {view.get_width()}×{view.get_height()})')
     prefs.present(view)
     app.immersive_prefs = prefs

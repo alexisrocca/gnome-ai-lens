@@ -12,7 +12,16 @@
     </key>
     <key name="hot-corner" type="b">
       <default>true</default>
-      <summary>Abrir la vista inmersiva al empujar el puntero contra la esquina inferior derecha</summary>
+      <summary>Abrir la vista inmersiva al empujar el puntero contra una esquina de la pantalla</summary>
+    </key>
+    <key name="hot-corner-position" type="s">
+      <choices>
+        <choice value="bottom-right"/>
+        <choice value="top-right"/>
+        <choice value="bottom-left"/>
+      </choices>
+      <default>'bottom-right'</default>
+      <summary>Esquina que abre la vista inmersiva (la superior izquierda es la de GNOME)</summary>
     </key>
   </schema>
 </schemalist>

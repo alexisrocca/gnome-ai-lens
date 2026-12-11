@@ -36,6 +36,8 @@ DEFAULT_CONFIG = {
     # Look of the immersive view: "frosted" (the chat in a panel that blurs what is behind
     # it, where the compositor can) or "shade" (no blur, a darker shade towards the edge).
     'immersive_style': 'frosted',
+    # Opacity (%) of the frosted panel's dark background, over the blur.
+    'immersive_opacity': 58,
     # Size of the window when it was last hidden (restored on the next start).
     'window_width': 500,
     'window_height': 720,

@@ -10,6 +10,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..config import save_config
 from ..desktop.shortcuts import SHORTCUTS, extension_settings
+from .immersive import OPACITY_RANGE, frosted_opacity
 
 MODELS = [(None, 'El de Claude Code'), ('opus', 'Opus'), ('sonnet', 'Sonnet'), ('haiku', 'Haiku')]
 
@@ -121,7 +122,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
     def _appearance_group(self):
         group = Adw.PreferencesGroup(title='Apariencia')
-        styles = [('frosted', 'Panel esmerilado'), ('shade', 'Degradado')]
+        styles = [('frosted', 'Esmerilado'), ('shade', 'Degradado')]
         keys = [key for key, _ in styles]
         current = self._config.get('immersive_style')
         style = Adw.ComboRow(title='Vista inmersiva',
@@ -129,10 +130,33 @@ class PreferencesDialog(Adw.PreferencesDialog):
                                       'Degradado: sin desenfoque, más oscuro.',
                              model=Gtk.StringList.new([name for _, name in styles]),
                              selected=keys.index(current) if current in keys else 0)
-        style.connect('notify::selected',
-                      lambda row, _p: self._set_appearance('immersive_style', keys[row.get_selected()]))
         group.add(style)
         self._style_row = style
+        # How dark the frosted panel is, over the blur.
+        low, high = OPACITY_RANGE
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, low, high, 5)
+        scale.set_value(frosted_opacity(self._config))
+        scale.set_round_digits(0)
+        scale.set_draw_value(True)
+        scale.set_value_pos(Gtk.PositionType.LEFT)
+        scale.set_format_value_func(lambda _s, value: f'{value:.0f} %')
+        scale.set_size_request(220, -1)
+        scale.set_valign(Gtk.Align.CENTER)
+        scale.connect('value-changed',
+                      lambda s: self._set_appearance('immersive_opacity', round(s.get_value())))
+        opacity = Adw.ActionRow(title='Opacidad del panel',
+                                subtitle='Más alta, más oscuro el fondo del chat')
+        opacity.add_suffix(scale)
+        group.add(opacity)
+        self._opacity_scale = scale
+
+        def style_chosen(row, _pspec):
+            key = keys[row.get_selected()]
+            opacity.set_visible(key == 'frosted')
+            self._set_appearance('immersive_style', key)
+
+        opacity.set_visible(keys[style.get_selected()] == 'frosted')
+        style.connect('notify::selected', style_chosen)
         return group
 
     def _tools_group(self):
@@ -167,13 +191,32 @@ class PreferencesDialog(Adw.PreferencesDialog):
                         ShortcutDialog(title, lambda a: self._set_shortcut(settings, key, label, a))
                         .present(self))
             group.add(row)
-        if settings.props.settings_schema.has_key('hot-corner'):  # an older extension lacks it
-            corner = Adw.SwitchRow(title='Esquina inferior derecha',
-                                   subtitle='Empujar el puntero contra la esquina abre la vista inmersiva')
-            settings.bind('hot-corner', corner, 'active', Gio.SettingsBindFlags.DEFAULT)
-            group.add(corner)
-            self._corner_row = corner
+        schema = settings.props.settings_schema
+        if schema.has_key('hot-corner') and schema.has_key('hot-corner-position'):  # not in older ones
+            group.add(self._corner_row(settings))
         return group
+
+    def _corner_row(self, settings):
+        """The screen corner that opens the immersive view, or none (the top-left one is
+        GNOME's)."""
+        corners = [(None, 'Desactivada'), ('bottom-right', 'Inferior derecha'),
+                   ('top-right', 'Superior derecha'), ('bottom-left', 'Inferior izquierda')]
+        keys = [key for key, _ in corners]
+        current = settings.get_string('hot-corner-position') if settings.get_boolean('hot-corner') else None
+        row = Adw.ComboRow(title='Esquina activa',
+                           subtitle='Empujar el puntero contra ella abre la vista inmersiva',
+                           model=Gtk.StringList.new([name for _, name in corners]),
+                           selected=keys.index(current) if current in keys else 1)
+
+        def chosen(row, _pspec):
+            key = keys[row.get_selected()]
+            if key:
+                settings.set_string('hot-corner-position', key)
+            settings.set_boolean('hot-corner', key is not None)
+
+        row.connect('notify::selected', chosen)
+        self._corner_combo = row
+        return row
 
     def _history_group(self):
         group = Adw.PreferencesGroup(title='Historial')

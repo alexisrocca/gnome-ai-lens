@@ -8,7 +8,7 @@
 //   windows.js    open windows: list, capture one, capture the whole screen
 //   launcher.js   launches the app with an activation token
 //   immersive.js  docks the app's immersive view to the right edge (the chat shortcut)
-//   hotcorner.js  the bottom-right corner of the screen opens it too
+//   hotcorner.js  a corner of the screen (the bottom-right one) opens it too
 //   indicator.js  panel icon and menu
 //
 // The app talks to it over D-Bus (local.arocca.GnomeAILensShell): Capture() for its

@@ -28,6 +28,8 @@ CONTENT_WIDTH = 480
 SMALL_VIEW, SMALL_CONTENT = 700, 400
 WIDE_VIEW, WIDE_CONTENT = 900, 560
 STYLES = ('frosted', 'shade')  # config 'immersive_style'; CSS classes of the window
+OPACITY = 58           # % of the frosted panel's background (config 'immersive_opacity')
+OPACITY_RANGE = (0, 95)
 RECENT = 30 * 60       # seconds after closing the chat during which it is continued
 POPS = 6               # bubbles that come in, one after the other
 POP = 460              # ms of each one's way in (style.css: immersive-enter)
@@ -71,6 +73,15 @@ def pop_in(widgets, window, now=False):
     widgets = list(widgets)[:POPS]
     animate({widget: [*classes, f'pop-{index}'] for index, widget in enumerate(widgets)},
             window, start + POP_STEP * POPS + POP)
+
+
+def frosted_opacity(config):
+    """The frosted panel's background opacity (%) in the configuration, within range."""
+    try:
+        value = int(config.get('immersive_opacity', OPACITY))
+    except (TypeError, ValueError):
+        value = OPACITY
+    return min(max(value, OPACITY_RANGE[0]), OPACITY_RANGE[1])
 
 
 def drags_window(widget):
@@ -129,6 +140,10 @@ class ImmersiveView(Adw.Window):
         chat.add_window_controllers(self)
         chat.connect_history_shown(self._on_history)
         chat.connect_conversation_shown(self._on_conversation)
+        # The frosted panel's background, as chosen in Preferences (over style.css).
+        self._opacity = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_display(self.get_display(), self._opacity,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
         chat.connect_appearance_changed(self.apply_style)
         self.apply_style()
         self._leaving = 0  # the timeout that ends the content's way out
@@ -161,6 +176,9 @@ class ImmersiveView(Adw.Window):
                 self.add_css_class(name)
             else:
                 self.remove_css_class(name)
+        self._opacity.load_from_string(
+            'window.immersive.frosted .immersive-floor '
+            f'{{ background-color: rgb(0 0 0 / {frosted_opacity(self.chat.config)}%); }}')
 
     @property
     def recent(self):

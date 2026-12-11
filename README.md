@@ -31,13 +31,14 @@ El ícono del panel ofrece las mismas acciones y la opción de iniciar una conve
 
 La vista inmersiva también se abre al llevar el puntero a la **esquina inferior derecha** de
 la pantalla y empujarlo contra ella, del mismo modo que la esquina superior izquierda abre
-la vista de actividades; volver a hacerlo la cierra. Basta con pasar cerca de la esquina
-para que no se active. Se desactiva en Preferencias → Atajos.
+la vista de actividades; volver a hacerlo la cierra. Pasar cerca de la esquina no la
+activa. En Preferencias → Atajos se elige otra esquina (superior derecha o inferior
+izquierda) o se desactiva.
 
 La **vista inmersiva** muestra el chat completo sobre el borde derecho de la pantalla,
 con cada parte de la conversación en un globo. Su estilo se elige en Preferencias →
 Apariencia: un panel esmerilado que desenfoca lo que queda detrás (en GNOME 51 o
-posterior) o un degradado que se oscurece hacia el borde, sin desenfoque. Su ancho se adapta al ancho lógico de la
+posterior), con la opacidad de su fondo ajustable, o un degradado que se oscurece hacia el borde, sin desenfoque. Su ancho se adapta al ancho lógico de la
 pantalla, de modo que en pantallas chicas o con escalado no cubre la mayor parte. Entra deslizándose desde fuera del borde, con el contenido en cascada detrás: el campo
 de texto, los globos desde el último mensaje y el encabezado (el degradado, en cambio,
 aparece con un fundido en su lugar). Al cerrarse, primero se retira el contenido y luego
